@@ -35,6 +35,8 @@ import {
 } from './engine_market.js';
 import {
   renderAll,
+  renderInfoModal,
+  renderInspectModal,
   renderScheduleModal,
   renderShopModal,
   renderPackModal,
@@ -62,6 +64,8 @@ const showModal = id => document.getElementById(id).classList.remove('hidden');
 const hideModal = id => document.getElementById(id).classList.add('hidden');
 const hideAllGameModals = () => {
   [
+    'modal-info',
+    'modal-inspect',
     'modal-schedule',
     'modal-round-clear',
     'modal-shop',
@@ -170,7 +174,6 @@ function syncUI() {
 
 // ================= 核心互動處理 =================
 const handlers = {
-  // 排班表：選擇照常開門營業
   onScheduleStartStage() {
     if (state.phase !== 'schedule') return;
     hideModal('modal-schedule');
@@ -190,7 +193,6 @@ const handlers = {
     }
   },
 
-  // 排班表：選擇門市公休（跳過本關、不領薪水、立即拿福利並前進下一關）
   onScheduleSkipStage() {
     if (state.phase !== 'schedule') return;
     const schedule = ensurePeriodSchedule(state, db);
@@ -210,6 +212,56 @@ const handlers = {
     syncUI();
     renderScheduleModal(state, db, handlers);
     showToast(msg, 'good');
+  },
+
+  // 拖曳海報換位（支援跨格插入）
+  onMovePosterTo(fromIdx, toIdx) {
+    if (fromIdx === toIdx) return;
+    if (fromIdx < 0 || toIdx < 0 || fromIdx >= state.posters.length || toIdx >= state.posters.length) return;
+    const [moved] = state.posters.splice(fromIdx, 1);
+    state.posters.splice(toIdx, 0, moved);
+    audio.playClick();
+    syncUI();
+  },
+
+  // 點擊海報圖示：彈出詳情與轉賣按鈕
+  onInspectPoster(idx) {
+    const poster = state.posters[idx];
+    if (!poster) return;
+    audio.playClick();
+    renderInspectModal('poster', { poster, idx }, state, uiState, handlers);
+    showModal('modal-inspect');
+  },
+
+  // 點擊促銷卡圖示：彈出詳情與使用按鈕
+  onInspectPromo(promoUid) {
+    const promo = state.promos.find(p => p.uid === promoUid);
+    if (!promo) return;
+    audio.playClick();
+    renderInspectModal('promo', { promo }, state, uiState, handlers);
+    showModal('modal-inspect');
+  },
+
+  onTogglePromo(promoUid) {
+    if (state.phase !== 'playing') return;
+    uiState.activePromoUid = uiState.activePromoUid === promoUid ? null : promoUid;
+    hideModal('modal-inspect');
+    audio.playClick();
+    syncUI();
+    if (uiState.activePromoUid) {
+      showToast('👇 請點選一張貨架手牌套用此促銷卡！', 'info');
+    }
+  },
+
+  onSellPoster(idx, sellPrice) {
+    state.posters.splice(idx, 1);
+    state.money += sellPrice;
+    hideModal('modal-inspect');
+    audio.playCashRegister();
+    syncUI();
+    if (state.phase === 'shop') {
+      renderShopModal(state, db, handlers);
+    }
   },
 
   onCardClick(cardUid) {
@@ -245,33 +297,6 @@ const handlers = {
       audio.playError();
     }
     syncUI();
-  },
-
-  onTogglePromo(promoUid) {
-    if (state.phase !== 'playing') return;
-    uiState.activePromoUid = uiState.activePromoUid === promoUid ? null : promoUid;
-    audio.playClick();
-    syncUI();
-  },
-
-  onMovePoster(idx, dir) {
-    const targetIdx = idx + dir;
-    if (targetIdx < 0 || targetIdx >= state.posters.length) return;
-    const temp = state.posters[idx];
-    state.posters[idx] = state.posters[targetIdx];
-    state.posters[targetIdx] = temp;
-    audio.playClick();
-    syncUI();
-  },
-
-  onSellPoster(idx, sellPrice) {
-    state.posters.splice(idx, 1);
-    state.money += sellPrice;
-    audio.playCashRegister();
-    syncUI();
-    if (state.phase === 'shop') {
-      renderShopModal(state, db, handlers);
-    }
   },
 
   onBuySingle(shopUid) {
@@ -463,7 +488,7 @@ function handleRestock() {
   if (restockCost > 0) {
     if (!canAfford(state, restockCost)) {
       audio.playError();
-      showToast(`🚧 過路收費不足 $${restockCost}，無法退貨補貨！`, 'bad');
+      showToast(`🚧 過路收費不足 $${restockCost}，無法退貨換貨！`, 'bad');
       return;
     }
     state.money -= restockCost;
@@ -502,13 +527,11 @@ function handleStageClear(viaBailout = false) {
   const salary = calcRoundClearSalary(state, db.config, wasBossStage);
   state.money += salary.total;
 
-  // 打贏第 3 關 Boss 時發完年終獎並重置本週期的懸賞與加倍旗標
   if (wasBossStage) {
     state.bossBountyBonus = 0;
     state.doubleNextPerk = false;
   }
 
-  // 過關後立即解封海報，讓打烊商店內的折價與專櫃海報恢復生效
   state.activeBossRule = null;
   state.sealedPosterUid = null;
   state.dominantCategory = null;
@@ -608,6 +631,31 @@ function bindEvents() {
     hideModal('modal-settings');
   };
 
+  // --- 新增：情報與詳情彈窗 ---
+  document.getElementById('btn-open-news').onclick = () => {
+    if (!state) return;
+    audio.playClick();
+    renderInfoModal('news', state, db);
+    showModal('modal-info');
+  };
+
+  document.getElementById('btn-open-boss').onclick = () => {
+    if (!state) return;
+    audio.playClick();
+    renderInfoModal('boss', state, db);
+    showModal('modal-info');
+  };
+
+  document.getElementById('btn-close-info').onclick = () => {
+    audio.playClick();
+    hideModal('modal-info');
+  };
+
+  document.getElementById('btn-close-inspect').onclick = () => {
+    audio.playClick();
+    hideModal('modal-inspect');
+  };
+
   document.getElementById('opt-sound').onchange = e => {
     settings.soundEnabled = e.target.checked;
     saveSettings();
@@ -629,7 +677,6 @@ function bindEvents() {
     showHomeScreen();
   };
 
-  // --- 排班表快捷按鈕 ---
   document.getElementById('btn-schedule-deck').onclick = () => {
     renderDeckModal(state, db, false);
     showModal('modal-deck');
@@ -639,7 +686,6 @@ function bindEvents() {
     showHomeScreen();
   };
 
-  // --- 遊戲內頂部按鈕 ---
   document.getElementById('btn-back-home').onclick = () => {
     audio.playClick();
     showHomeScreen();
@@ -741,7 +787,6 @@ function bindEvents() {
 
   document.getElementById('btn-pack-skip').onclick = () => hideModal('modal-pack');
 
-  // 離開打烊商店後，先進入「3 關排班表」讓店長看公休福利與 Boss 預告
   document.getElementById('btn-next-stage').onclick = () => {
     hideModal('modal-shop');
     state.stage += 1;
