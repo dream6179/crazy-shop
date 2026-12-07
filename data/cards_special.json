@@ -1,0 +1,52 @@
+{
+  "promos": [
+    {
+      "id": "voucher_small",
+      "type": "voucher",
+      "name": "品牌折價禮券",
+      "icon": "🎫",
+      "shopPrice": 4,
+      "valueBonus": 15,
+      "desc": "綁定 1 張手牌商品，使其基礎單價永久 +$15（跨關保留）。"
+    },
+    {
+      "id": "voucher_vip",
+      "type": "voucher",
+      "name": "VIP 尊榮禮券",
+      "icon": "💳",
+      "shopPrice": 7,
+      "valueBonus": 35,
+      "desc": "綁定 1 張手牌商品，使其基礎單價永久 +$35（跨關保留）。"
+    },
+    {
+      "id": "gift_sticker",
+      "type": "gift",
+      "name": "限量滿額贈品",
+      "icon": "🎀",
+      "shopPrice": 4,
+      "multAdd": 1.5,
+      "desc": "貼在手牌上當輪生效：本筆結帳視為含「贈品」（可湊活動餐/大禮包）且倍率 +1.5。"
+    },
+    {
+      "id": "gift_luckybag",
+      "type": "gift",
+      "name": "周年慶大福袋",
+      "icon": "🧧",
+      "shopPrice": 7,
+      "multMul": 1.4,
+      "desc": "貼在手牌上當輪生效：視為含「贈品」，且本筆結帳最終倍率 ×1.4。"
+    }
+  ],
+  "wildcard": {
+    "id": "wild_all_in_one",
+    "name": "全能百搭體驗組",
+    "icon": "🃏",
+    "category": "wildcard",
+    "countsAs": ["food", "drink", "goods"],
+    "basePrice": 60,
+    "shopPrice": 12,
+    "maxOwned": 2,
+    "rarity": "legendary",
+    "desc": "全場限量 2 張！結帳時同時視為食物、飲品與商品，可救爛牌並吃滿所有分類海報。"
+  }
+}
