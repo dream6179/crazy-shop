@@ -74,83 +74,20 @@ function renderTraitBadges(traits = []) {
     .join('')}</div>`;
 }
 
-function getPosterRuntimeBadge(p) {
+function getPosterRuntimeText(p) {
   if (p.effectType === 'decay_mult') {
     const val = p.runtime?.currentMult ?? p.initialMult ?? 0;
-    return `<div style="font-size:0.72rem;font-weight:800;color:#ea580c;margin-top:2px;">目前 +${val.toFixed(1)} 倍</div>`;
+    return `目前加成：+${val.toFixed(1)} 倍率`;
   }
   if (p.effectType === 'scale_on_card_add' || p.effectType === 'eat_right_poster') {
     const val = p.runtime?.bonusMult || 0;
-    return `<div style="font-size:0.72rem;font-weight:800;color:#059669;margin-top:2px;">已累積 +${val.toFixed(2)} 倍</div>`;
+    return `已永久累積：+${val.toFixed(2)} 倍率`;
   }
   if (p.effectType === 'scale_on_promo_use') {
     const val = p.runtime?.bonusChips || 0;
-    return `<div style="font-size:0.72rem;font-weight:800;color:#0284c7;margin-top:2px;">已累積 +$${val}</div>`;
+    return `已永久累積：+$${val} 商品額`;
   }
   return '';
-}
-
-function renderBossBanner(state, cfg) {
-  const newsBar = document.getElementById('ui-news-bar');
-  if (!newsBar) return;
-
-  let banner = document.getElementById('ui-boss-bar');
-  if (!banner) {
-    banner = document.createElement('section');
-    banner.id = 'ui-boss-bar';
-    Object.assign(banner.style, {
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      gap: '8px',
-      padding: '5px 12px',
-      borderRadius: '10px',
-      fontSize: '0.8rem',
-      fontWeight: '700',
-      flexShrink: '0'
-    });
-    newsBar.insertAdjacentElement('afterend', banner);
-  }
-
-  const activeBoss = state.activeBossRule;
-  const previewBoss = state.periodBossRule;
-
-  if (activeBoss) {
-    banner.style.display = 'flex';
-    banner.style.background = '#fef2f2';
-    banner.style.border = '1.5px solid #ef4444';
-    banner.style.color = '#991b1b';
-
-    const extraDom =
-      activeBoss.effect === 'dominant_category_debuff' && state.dominantCategory
-        ? `（目前受影響分類：${CAT_LABELS[state.dominantCategory] || state.dominantCategory}）`
-        : '';
-
-    banner.innerHTML = `
-      <span style="background:#dc2626;color:#fff;padding:2px 8px;border-radius:6px;white-space:nowrap;">
-        🚨 Boss 考核生效中
-      </span>
-      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${activeBoss.desc}${extraDom}">
-        ${activeBoss.icon}【${activeBoss.name}】${activeBoss.desc}${extraDom}
-      </span>
-    `;
-  } else if (previewBoss) {
-    const bossStageNum = Math.ceil(state.stage / cfg.periodLength) * cfg.periodLength;
-    banner.style.display = 'flex';
-    banner.style.background = '#f8fafc';
-    banner.style.border = '1px dashed #94a3b8';
-    banner.style.color = '#475569';
-    banner.innerHTML = `
-      <span style="background:#475569;color:#fff;padding:2px 8px;border-radius:6px;white-space:nowrap;">
-        👑 第 ${bossStageNum} 關 Boss 預告
-      </span>
-      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${previewBoss.desc}">
-        ${previewBoss.icon}【${previewBoss.name}】${previewBoss.desc}
-      </span>
-    `;
-  } else {
-    banner.style.display = 'none';
-  }
 }
 
 export function renderAll(state, db, uiState, handlers) {
@@ -163,7 +100,7 @@ export function renderAll(state, db, uiState, handlers) {
   const pendingCount = state.pendingShopPerks?.length || 0;
   const pendingTag = pendingCount > 0 ? `・🎁待兌×${pendingCount}` : '';
   document.getElementById('ui-period-countdown').textContent = isBossStage
-    ? `🔥 週期考核關${pendingTag}`
+    ? `🔥 考核關${pendingTag}`
     : `檔期剩 ${remainInPeriod} 關${pendingTag}`;
 
   const moneyEl = document.getElementById('ui-money');
@@ -175,29 +112,92 @@ export function renderAll(state, db, uiState, handlers) {
   const debtHint = minMoney < 0 ? `・透支${minMoney}` : '';
   document.getElementById('ui-interest-preview').textContent = `(+$${estInterest}息${debtHint})`;
 
-  // 2. 經濟新聞條 ＋ Boss 考核條
-  const newsBar = document.getElementById('ui-news-bar');
+  // 2. 更新中排左方塊的「快報」與「Boss」小按鈕狀態
+  const newsBtn = document.getElementById('btn-open-news');
   const news = state.currentNews;
-  newsBar.dataset.type = news.type || 'neutral';
-  document.getElementById('ui-news-badge').textContent =
-    news.type === 'good' ? '📈 景氣利多' : news.type === 'bad' ? '⚠️ 市場警報' : '📰 市場快報';
-  document.getElementById('ui-news-text').textContent = `【${news.title}】${news.desc}`;
-  const riskPct = Math.round(calcTragedyChance(state, cfg) * 100);
-  document.getElementById('ui-risk-meter').textContent = `下期悲劇率 ${riskPct}%`;
+  newsBtn.dataset.type = news.type || 'neutral';
+  document.getElementById('ui-news-btn-label').textContent =
+    news.type === 'good' ? '📈 利多快報' : news.type === 'bad' ? '⚠️ 警報快報' : '📰 市場快報';
 
-  renderBossBanner(state, cfg);
+  const bossBtn = document.getElementById('btn-open-boss');
+  const bossLabel = document.getElementById('ui-boss-btn-label');
+  if (state.activeBossRule) {
+    bossBtn.dataset.boss = 'active';
+    bossLabel.textContent = `🚨 ${state.activeBossRule.name}`;
+  } else if (state.periodBossRule) {
+    bossBtn.dataset.boss = 'preview';
+    bossLabel.textContent = `👑 ${state.periodBossRule.name}`;
+  } else {
+    bossBtn.dataset.boss = 'preview';
+    bossLabel.textContent = '👑 Boss 預告';
+  }
 
-  // 3. 海報牆
+  // 3. 上排：海報牆（精簡圖示＋拖曳換位）與促銷槽（精簡圖示）
   renderPosters(state, cfg, handlers);
-
-  // 4. 促銷卡槽
   renderPromos(state, cfg, uiState, handlers);
 
-  // 5. 收銀機即時預覽計分板
+  // 4. 中排：三方塊收銀台
   renderRegister(state, cfg);
 
-  // 6. 貨架手牌
+  // 5. 下排：貨架手牌
   renderHand(state, cfg, uiState, handlers);
+}
+
+// ================= 海報牆：精簡圖示 ＋ 滑鼠/觸控通用拖曳換位 =================
+function attachPosterDragAndClick(el, fromIdx, wall, handlers) {
+  el.addEventListener('pointerdown', e => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+
+    const startX = e.clientX;
+    const startY = e.clientY;
+    let isDragging = false;
+    let overIdx = fromIdx;
+
+    const clearHighlights = () => {
+      wall.querySelectorAll('.slot-tile').forEach(node => node.classList.remove('is-drag-over'));
+    };
+
+    const onMove = ev => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (!isDragging && Math.hypot(dx, dy) > 8) {
+        isDragging = true;
+        el.classList.add('is-dragging');
+      }
+      if (!isDragging) return;
+
+      clearHighlights();
+      const targetEl = document.elementFromPoint(ev.clientX, ev.clientY)?.closest('.slot-tile[data-poster-idx]');
+      if (targetEl && wall.contains(targetEl)) {
+        const idx = Number(targetEl.dataset.posterIdx);
+        if (!Number.isNaN(idx)) {
+          overIdx = idx;
+          if (idx !== fromIdx) targetEl.classList.add('is-drag-over');
+        }
+      }
+    };
+
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+
+      el.classList.remove('is-dragging');
+      clearHighlights();
+
+      if (isDragging) {
+        if (overIdx !== fromIdx) {
+          handlers.onMovePosterTo(fromIdx, overIdx);
+        }
+      } else {
+        handlers.onInspectPoster(fromIdx);
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  });
 }
 
 function renderPosters(state, cfg, handlers) {
@@ -205,10 +205,10 @@ function renderPosters(state, cfg, handlers) {
   const occupied = getOccupiedPosterSlots(state);
   const freeCount = state.posters.length - occupied;
   document.getElementById('ui-poster-count').textContent =
-    freeCount > 0 ? `${occupied} / ${cfg.maxPosterSlots} (+${freeCount}免佔)` : `${occupied} / ${cfg.maxPosterSlots}`;
+    freeCount > 0 ? `${occupied}/${cfg.maxPosterSlots} (+${freeCount}免佔)` : `${occupied}/${cfg.maxPosterSlots}`;
 
   if (state.posters.length === 0) {
-    wall.innerHTML = `<div class="panel-hint" style="margin:auto;">尚未掛上海報，打烊後記得到批發商店進貨！</div>`;
+    wall.innerHTML = `<div class="panel-hint" style="margin:auto;">尚未掛上海報</div>`;
     return;
   }
 
@@ -217,51 +217,43 @@ function renderPosters(state, cfg, handlers) {
     const isFree = p.traits?.some(t => t.effect === 'free_slot');
     const isCopy = p.effectType === 'copy_left' || p.effectType === 'copy_right';
     const isSealed = !isPosterActive(p, state);
-    const sellPrice = Math.max(2, Math.floor((p.shopPrice || 6) / 2));
 
     const el = document.createElement('div');
-    el.className = `poster-card ${isFree ? 'is-free-slot' : ''} ${isCopy ? 'is-copy' : ''}`;
-    el.title = isSealed ? `【本關被 Boss 封印失效】${p.desc}` : p.desc;
+    el.className = [
+      'slot-tile',
+      isFree ? 'is-free-slot' : '',
+      isCopy ? 'is-copy' : '',
+      isSealed ? 'is-sealed' : ''
+    ].join(' ');
+    el.dataset.posterIdx = String(idx);
+    el.title = `${p.name}（拖曳換位・點擊看詳情）`;
 
+    let badgeHtml = '';
     if (isSealed) {
-      el.style.opacity = '0.58';
-      el.style.filter = 'grayscale(0.75)';
-      el.style.borderColor = '#dc2626';
-      el.style.background = '#fef2f2';
+      badgeHtml = `<span class="slot-corner-badge badge-sealed">🔒</span>`;
+    } else if (isFree) {
+      badgeHtml = `<span class="slot-corner-badge badge-free">免</span>`;
+    } else if (p.traits && p.traits.length > 0) {
+      badgeHtml = `<span class="slot-corner-badge">✦</span>`;
     }
 
-    const sealedTag = isSealed
-      ? `<div style="font-size:0.7rem;font-weight:800;color:#dc2626;background:#fee2e2;padding:2px 5px;border-radius:4px;margin-top:3px;text-align:center;">🔒 抽查封印失效</div>`
-      : '';
-
     el.innerHTML = `
-      <div>
-        <div style="font-weight:800;font-size:0.84rem;">${p.icon} ${p.name}</div>
-        ${sealedTag}
-        <div style="font-size:0.71rem;color:#475569;margin-top:2px;">${p.desc}</div>
-        ${getPosterRuntimeBadge(p)}
-        ${renderTraitBadges(p.traits)}
-      </div>
-      <div class="poster-controls">
-        <button data-act="left" ${idx === 0 ? 'disabled' : ''} title="向左移動">◀</button>
-        <button data-act="right" ${idx === state.posters.length - 1 ? 'disabled' : ''} title="向右移動">▶</button>
-        <button data-act="sell" title="轉賣換現金">賣$${sellPrice}</button>
-      </div>
+      ${badgeHtml}
+      <div class="slot-icon">${p.icon}</div>
+      <div class="slot-mini-name">${p.name}</div>
     `;
 
-    el.querySelector('[data-act="left"]').onclick = () => handlers.onMovePoster(idx, -1);
-    el.querySelector('[data-act="right"]').onclick = () => handlers.onMovePoster(idx, 1);
-    el.querySelector('[data-act="sell"]').onclick = () => handlers.onSellPoster(idx, sellPrice);
+    attachPosterDragAndClick(el, idx, wall, handlers);
     wall.appendChild(el);
   });
 }
 
 function renderPromos(state, cfg, uiState, handlers) {
   const box = document.getElementById('promo-slots');
-  document.getElementById('ui-promo-count').textContent = `${state.promos.length} / ${cfg.maxPromoSlots}`;
+  document.getElementById('ui-promo-count').textContent = `${state.promos.length}/${cfg.maxPromoSlots}`;
 
   if (state.promos.length === 0) {
-    box.innerHTML = `<div class="panel-hint" style="margin:auto;">目前無禮券或贈品</div>`;
+    box.innerHTML = `<div class="panel-hint" style="margin:auto;">無促銷卡</div>`;
     return;
   }
 
@@ -269,21 +261,16 @@ function renderPromos(state, cfg, uiState, handlers) {
   state.promos.forEach(p => {
     const active = uiState.activePromoUid === p.uid;
     const el = document.createElement('div');
-    el.className = 'promo-card';
-    if (active) {
-      el.style.borderColor = '#f97316';
-      el.style.background = '#ffedd5';
-    }
+    el.className = `slot-tile ${active ? 'is-active-promo' : ''}`;
+    el.title = `${p.name}（點擊查看並使用）`;
+
     el.innerHTML = `
-      <div>
-        <div style="font-weight:800;">${p.icon} ${p.name}</div>
-        <div style="font-size:0.72rem;color:#475569;margin-top:3px;">${p.desc}</div>
-      </div>
-      <button class="${active ? 'btn-primary' : 'btn-outline'}" style="padding:4px 8px;font-size:0.75rem;">
-        ${active ? '👇 請點選一張手牌' : '使用'}
-      </button>
+      ${active ? `<span class="slot-corner-badge">選牌</span>` : ''}
+      <div class="slot-icon">${p.icon}</div>
+      <div class="slot-mini-name">${p.name}</div>
     `;
-    el.querySelector('button').onclick = () => handlers.onTogglePromo(p.uid);
+
+    el.onclick = () => handlers.onInspectPromo(p.uid);
     box.appendChild(el);
   });
 }
@@ -308,8 +295,8 @@ function renderRegister(state, cfg) {
 
   const warnBox = document.getElementById('ui-cost-warning');
   const warnings = [];
-  if (preview.goldSpent > 0) warnings.push(`💸 預計消耗 -$${preview.goldSpent}`);
-  if (preview.forceZeroScore) warnings.push(`⚠️ 【一鼓作氣】第 2 刀副作用：本筆得分歸 0！`);
+  if (preview.goldSpent > 0) warnings.push(`💸 -$${preview.goldSpent}`);
+  if (preview.forceZeroScore) warnings.push(`⚠️ 一鼓作氣第2刀歸0`);
   if (preview.bossPenaltyNote) warnings.push(preview.bossPenaltyNote);
 
   if (warnings.length > 0) {
@@ -322,11 +309,12 @@ function renderRegister(state, cfg) {
   document.getElementById('btn-checkout').disabled =
     selectedCards.length === 0 || state.handsLeft <= 0 || state.phase !== 'playing';
 
-  const restockBtn = document.getElementById('btn-restock');
   const restockCost =
     state.activeBossRule?.effect === 'restock_cost' ? (state.activeBossRule.value || 3) : 0;
-  restockBtn.textContent = restockCost > 0 ? `🔄 退貨補貨 (-$${restockCost})` : '🔄 退貨補貨';
-  restockBtn.disabled =
+  document.getElementById('ui-restock-label').textContent =
+    restockCost > 0 ? `🔄 換貨 (-$${restockCost})` : '🔄 退貨換貨';
+
+  document.getElementById('btn-restock').disabled =
     selectedCards.length === 0 ||
     state.discardsLeft <= 0 ||
     state.phase !== 'playing' ||
@@ -338,7 +326,7 @@ function renderHand(state, cfg, uiState, handlers) {
   document.getElementById('ui-selected-count').textContent =
     `已選 ${state.selectedUids.length} / ${cfg.maxSelect}`;
   document.getElementById('ui-deck-count').textContent =
-    `${state.drawPile.length} / ${state.masterDeck.length}`;
+    `${state.drawPile.length}/${state.masterDeck.length}`;
 
   container.innerHTML = '';
   state.hand.forEach(card => {
@@ -355,7 +343,7 @@ function renderHand(state, cfg, uiState, handlers) {
     }
 
     const recycledTag = card.recycledThisStage
-      ? `<span title="本關已觸發過回收" style="font-size:0.68rem;opacity:0.6;">♻️已用</span>`
+      ? `<span title="本關已觸發過回收" style="font-size:0.66rem;opacity:0.6;">♻️已用</span>`
       : '';
 
     el.innerHTML = `
@@ -374,8 +362,93 @@ function renderHand(state, cfg, uiState, handlers) {
   });
 }
 
-// ================= 3 關排班表（門市公休決策視窗） =================
+// ================= 情報彈窗（快報 / Boss 詳情） =================
+export function renderInfoModal(mode, state, db) {
+  const cfg = db.config;
+  const titleEl = document.getElementById('ui-info-title');
+  const bodyEl = document.getElementById('ui-info-body');
 
+  if (mode === 'news') {
+    const news = state.currentNews;
+    const riskPct = Math.round(calcTragedyChance(state, cfg) * 100);
+    const badge = news.type === 'good' ? '📈 景氣利多' : news.type === 'bad' ? '⚠️ 市場警報' : '📰 市場快報';
+    titleEl.textContent = `${badge}・${news.title}`;
+    bodyEl.innerHTML = `
+      <p style="font-size:0.95rem;color:#0f172a;font-weight:700;">${news.desc}</p>
+      <div style="padding-top:6px;border-top:1px solid #e2e8f0;font-size:0.84rem;">
+        下期市場悲劇發生率：<strong>${riskPct}%</strong>（裝備公關／保險海報可降低）
+      </div>
+    `;
+  } else {
+    const boss = state.activeBossRule || state.periodBossRule;
+    const isNow = !!state.activeBossRule;
+    const bossStageNum = Math.ceil(state.stage / cfg.periodLength) * cfg.periodLength;
+    titleEl.textContent = isNow
+      ? `🚨 Boss 考核生效中・${boss?.name || ''}`
+      : `👑 第 ${bossStageNum} 關 Boss 預告・${boss?.name || ''}`;
+
+    const extraDom =
+      isNow && boss?.effect === 'dominant_category_debuff' && state.dominantCategory
+        ? `<div style="color:#dc2626;font-weight:800;">目前受影響分類：${CAT_LABELS[state.dominantCategory] || state.dominantCategory}</div>`
+        : '';
+
+    bodyEl.innerHTML = boss
+      ? `
+        <div style="font-size:1.5rem;">${boss.icon} <strong>${boss.name}</strong></div>
+        <p style="font-size:0.95rem;color:#0f172a;font-weight:600;">${boss.desc}</p>
+        ${extraDom}
+        <div style="font-size:0.8rem;color:#64748b;">💡 第 1、2 關公休若遇到「🧼 公關危機洗白」，可直接重骰此 Boss 限制。</div>
+      `
+      : `<p>目前尚無 Boss 情報。</p>`;
+  }
+}
+
+// ================= 圖示詳情彈窗（海報 / 促銷卡） =================
+export function renderInspectModal(kind, payload, state, uiState, handlers) {
+  const titleEl = document.getElementById('ui-inspect-title');
+  const bodyEl = document.getElementById('ui-inspect-body');
+  const actionsEl = document.getElementById('ui-inspect-actions');
+  actionsEl.innerHTML = '';
+
+  if (kind === 'poster') {
+    const { poster, idx } = payload;
+    const isSealed = !isPosterActive(poster, state);
+    const sellPrice = Math.max(2, Math.floor((poster.shopPrice || 6) / 2));
+    const runtimeText = getPosterRuntimeText(poster);
+
+    titleEl.textContent = `${poster.icon} ${poster.name}`;
+    bodyEl.innerHTML = `
+      ${isSealed ? `<div style="color:#dc2626;font-weight:800;background:#fee2e2;padding:6px 10px;border-radius:8px;">🔒 本關已被 Boss 抽查封印失效</div>` : ''}
+      <p style="color:#0f172a;font-weight:600;">${poster.desc}</p>
+      ${runtimeText ? `<div style="color:#059669;font-weight:800;">${runtimeText}</div>` : ''}
+      ${renderTraitBadges(poster.traits)}
+      <div style="font-size:0.78rem;color:#64748b;">💡 提示：直接按住海報圖示左右拖曳即可調整陣型順序。</div>
+    `;
+
+    const sellBtn = document.createElement('button');
+    sellBtn.className = 'btn-danger-outline';
+    sellBtn.textContent = `💰 轉賣換現金 (+$${sellPrice})`;
+    sellBtn.onclick = () => handlers.onSellPoster(idx, sellPrice);
+    actionsEl.appendChild(sellBtn);
+  } else if (kind === 'promo') {
+    const { promo } = payload;
+    const isActive = uiState.activePromoUid === promo.uid;
+
+    titleEl.textContent = `${promo.icon} ${promo.name}`;
+    bodyEl.innerHTML = `
+      <p style="color:#0f172a;font-weight:600;">${promo.desc}</p>
+      <div style="font-size:0.8rem;color:#64748b;">點擊下方使用後，再點選任一張貨架手牌即可套用。</div>
+    `;
+
+    const useBtn = document.createElement('button');
+    useBtn.className = isActive ? 'btn-outline' : 'btn-primary';
+    useBtn.textContent = isActive ? '取消選取狀態' : '✅ 使用這張促銷卡';
+    useBtn.onclick = () => handlers.onTogglePromo(promo.uid);
+    actionsEl.appendChild(useBtn);
+  }
+}
+
+// ================= 3 關排班表（門市公休決策視窗） =================
 export function renderScheduleModal(state, db, handlers) {
   const cfg = db.config;
   const schedule = ensurePeriodSchedule(state, db);
@@ -389,7 +462,6 @@ export function renderScheduleModal(state, db, handlers) {
   document.getElementById('ui-schedule-news').textContent =
     `📰 本檔期市場：【${state.currentNews.title}】${state.currentNews.desc}`;
 
-  // 顯示已累積的公休商店福利與臨時戰力
   const pendingBar = document.getElementById('ui-schedule-pending');
   const pills = [];
   for (const perk of state.pendingShopPerks || []) {
@@ -416,7 +488,6 @@ export function renderScheduleModal(state, db, handlers) {
     pendingBar.classList.add('hidden');
   }
 
-  // 渲染 3 關排班卡片
   const grid = document.getElementById('schedule-grid');
   grid.innerHTML = '';
   const boss = state.periodBossRule;
@@ -512,7 +583,6 @@ export function renderScheduleModal(state, db, handlers) {
 }
 
 // ================= 打烊批發商店 =================
-
 export function renderShopModal(state, db, handlers) {
   const cfg = db.config;
   ensurePeriodPacks(state, db);
@@ -523,7 +593,6 @@ export function renderShopModal(state, db, handlers) {
   const walletText = minMoney < 0 ? `${state.money} (可透支至 ${minMoney})` : `${state.money}`;
   document.getElementById('ui-shop-money').textContent = walletText;
 
-  // 顯示公休福利一次兌現看板
   const perksBanner = document.getElementById('shop-perks-banner');
   if (perksBanner) {
     const logs = state.shop.appliedPerksLog || [];
@@ -537,7 +606,6 @@ export function renderShopModal(state, db, handlers) {
     }
   }
 
-  // 刷新貨架按鈕（支援多次免費刷新）
   const freeRerolls = state.shop.freeRerollsLeft || 0;
   const rerollCost = freeRerolls > 0 ? 0 : state.shop.rerollCost;
   const rerollBtn = document.getElementById('btn-shop-reroll');
@@ -546,7 +614,6 @@ export function renderShopModal(state, db, handlers) {
       ? `🎲 免費刷新 (剩 <span id="ui-reroll-cost">${freeRerolls}</span> 次)`
       : `🎲 刷新貨架 ($<span id="ui-reroll-cost">${rerollCost}</span>)`;
 
-  // 銷毀滯銷商品按鈕（支援免費清倉與多次疊加）
   const removeCost = getRemoveCardCost(state, cfg);
   const removeLeft = state.shop.removeLeft ?? 0;
   const removeBtn = document.getElementById('btn-remove-card');
@@ -577,7 +644,6 @@ export function renderShopModal(state, db, handlers) {
     hintEl.textContent = `目前檔期：【${state.currentNews.title}】`;
   }
 
-  // 1. 四種週期卡包
   const packsEl = document.getElementById('shop-packs');
   packsEl.innerHTML = '';
   ['product_premium', 'product_cheap', 'poster_premium', 'poster_cheap'].forEach(packKey => {
@@ -608,7 +674,6 @@ export function renderShopModal(state, db, handlers) {
     packsEl.appendChild(card);
   });
 
-  // 2. 今日批發特惠單品
   const singlesEl = document.getElementById('shop-singles');
   singlesEl.innerHTML = '';
   state.shop.singles.forEach(entry => {
