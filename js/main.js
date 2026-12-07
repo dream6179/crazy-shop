@@ -224,21 +224,23 @@ const handlers = {
     renderShopModal(state, db, handlers);
   },
 
-  onBuyPack(packType) {
+  onBuyPack(packKey) {
     const cfg = db.config;
-    const bought = state.shop.packBought[packType] || 0;
-    const price = getPackPrice(packType, state, cfg);
-    if (bought >= cfg.packs[packType].limitPerShop || state.money < price) return;
+    const packCfg = cfg.packs[packKey];
+    const bought = state.packPeriod?.bought?.[packKey] || 0;
+    const price = getPackPrice(packKey, state, cfg);
+    if (bought >= packCfg.limitPerPeriod || state.money < price) return;
 
     state.money -= price;
-    state.shop.packBought[packType] = bought + 1;
-    uiState.currentPackChoices = generatePackChoices(packType, state, db);
+    state.packPeriod.bought[packKey] = bought + 1;
+    const { meta, choices } = generatePackChoices(packKey, state, db);
+    uiState.currentPackChoices = choices;
 
     audio.playCashRegister();
     syncUI();
     renderShopModal(state, db, handlers);
 
-    renderPackModal(packType, uiState.currentPackChoices, cfg, pickIdx => {
+    renderPackModal(meta, choices, pickIdx => {
       const picked = uiState.currentPackChoices[pickIdx];
       if (!picked) return;
 
@@ -253,6 +255,14 @@ const handlers = {
       } else {
         state.masterDeck.push(picked.item);
       }
+
+      audio.playClear();
+      hideModal('modal-pack');
+      syncUI();
+      renderShopModal(state, db, handlers);
+    });
+    showModal('modal-pack');
+  }
 
       audio.playClear();
       hideModal('modal-pack');
