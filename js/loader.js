@@ -7,7 +7,8 @@ export async function loadGameData() {
     special: './data/cards_special.json',
     posters: './data/posters.json',
     traits: './data/traits.json',
-    news: './data/news_events.json'
+    news: './data/news_events.json',
+    bossRules: './data/boss_rules.json'
   };
 
   const entries = Object.entries(files);
@@ -29,6 +30,7 @@ export async function loadGameData() {
   db.posterMap = new Map(db.posters.map(p => [p.id, p]));
   db.promoMap = new Map(db.special.promos.map(p => [p.id, p]));
   db.newsMap = new Map(db.news.map(n => [n.id, n]));
+  db.bossRuleMap = new Map(db.bossRules.map(b => [b.id, b]));
 
   return db;
 }
