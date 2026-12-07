@@ -1,0 +1,73 @@
+[
+  {
+    "id": "boss_sealed_poster",
+    "name": "買賣突擊抽查",
+    "icon": "🔒",
+    "effect": "seal_random_poster",
+    "desc": "本關隨機封印 1 張海報完全失效（換位也無法解除；若無海報則目標業績 +15%）。"
+  },
+  {
+    "id": "boss_toll_restock",
+    "name": "過路進貨收費",
+    "icon": "🚧",
+    "effect": "restock_cost",
+    "value": 3,
+    "desc": "本關每次使用「退貨補貨」強制扣除 $3 營運金，資金不足無法補貨！"
+  },
+  {
+    "id": "boss_fixed_draw",
+    "name": "定額物流補給",
+    "icon": "📉",
+    "effect": "fixed_draw",
+    "value": 3,
+    "desc": "本關結帳或補貨後不再補滿手牌，每次最多只補抽 3 張！"
+  },
+  {
+    "id": "boss_same_cat_penalty",
+    "name": "同業惡性內卷",
+    "icon": "🌀",
+    "effect": "same_category_penalty",
+    "value": 0.1,
+    "desc": "結帳時每有 1 張重複分類的商品，該筆最終總分 -10%（上限 -50%，專打箱購單吊流）。"
+  },
+  {
+    "id": "boss_dominant_debt",
+    "name": "主力行業欠款",
+    "icon": "📑",
+    "effect": "dominant_category_debuff",
+    "value": 0.6,
+    "desc": "倉庫中數量最多的那個商品分類陷入欠款，本關單價 -40%（🛡️抗風險免疫）。"
+  },
+  {
+    "id": "boss_high_rarity_halve",
+    "name": "高價品限高令",
+    "icon": "📏",
+    "effect": "high_rarity_halve",
+    "value": 0.5,
+    "desc": "本關所有高級商品卡（稀有/史詩/傳說）基礎單價減半（🛡️抗風險免疫）。"
+  },
+  {
+    "id": "boss_shrink_tax",
+    "name": "週期縮量重稅",
+    "icon": "💸",
+    "effect": "final_score_mul",
+    "value": 0.75,
+    "desc": "稽核重稅開徵，本關所有來源產生的最終結帳金額強制 -25%！"
+  },
+  {
+    "id": "boss_high_target",
+    "name": "總部指標加碼",
+    "icon": "📈",
+    "effect": "target_mul",
+    "value": 1.4,
+    "desc": "本週期考核標準大幅拉高，本關營業額目標直接 ×1.4！"
+  },
+  {
+    "id": "boss_anomaly_discard",
+    "name": "異象侵擾抽檢",
+    "icon": "👾",
+    "effect": "discard_after_checkout",
+    "value": 1,
+    "desc": "每次刷條碼結帳後，系統隨機抽走 1 張剩餘手牌強制丟入棄牌堆。"
+  }
+]
