@@ -1,0 +1,62 @@
+[
+  {
+    "id": "food_onigiri",
+    "name": "鮪魚御飯糰",
+    "icon": "🍙",
+    "category": "food",
+    "basePrice": 35,
+    "shopPrice": 4,
+    "starterCount": 3,
+    "unlockStage": 1,
+    "rarity": "common",
+    "desc": "超商長青款，穩定提供基礎客單價。"
+  },
+  {
+    "id": "food_pasta",
+    "name": "經典肉醬麵",
+    "icon": "🍝",
+    "category": "food",
+    "basePrice": 55,
+    "shopPrice": 5,
+    "starterCount": 2,
+    "unlockStage": 1,
+    "rarity": "common",
+    "desc": "微波加熱就賣光的主力鮮食。"
+  },
+  {
+    "id": "food_fried_chicken",
+    "name": "現炸無骨雞塊",
+    "icon": "🍗",
+    "category": "food",
+    "basePrice": 75,
+    "shopPrice": 6,
+    "starterCount": 0,
+    "unlockStage": 1,
+    "rarity": "uncommon",
+    "desc": "宵夜時段人氣王，高單價熱食。"
+  },
+  {
+    "id": "food_bento",
+    "name": "厚切排骨便當",
+    "icon": "🍱",
+    "category": "food",
+    "basePrice": 95,
+    "shopPrice": 8,
+    "starterCount": 0,
+    "unlockStage": 2,
+    "rarity": "rare",
+    "desc": "份量紮實，拉高整筆結帳底價的核心。"
+  },
+  {
+    "id": "food_wagyu",
+    "name": "限定和牛三明治",
+    "icon": "🥪",
+    "category": "food",
+    "basePrice": 140,
+    "shopPrice": 11,
+    "starterCount": 0,
+    "unlockStage": 4,
+    "rarity": "epic",
+    "desc": "高檔限量熟食，搭上活動餐倍率直接起飛。"
+  }
+]
