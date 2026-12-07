@@ -9,6 +9,8 @@ import {
   getOccupiedPosterSlots,
   canAfford,
   isPosterActive,
+  ensurePeriodSchedule,
+  markScheduleStageStatus,
   saveState,
   loadState,
   clearSave
@@ -28,10 +30,12 @@ import {
   getRemoveCardCost,
   initShopForEvening,
   generateShopSingles,
-  generatePackChoices
+  generatePackChoices,
+  applyHolidayPerk
 } from './engine_market.js';
 import {
   renderAll,
+  renderScheduleModal,
   renderShopModal,
   renderPackModal,
   renderDeckModal,
@@ -57,7 +61,14 @@ const uiState = {
 const showModal = id => document.getElementById(id).classList.remove('hidden');
 const hideModal = id => document.getElementById(id).classList.add('hidden');
 const hideAllGameModals = () => {
-  ['modal-round-clear', 'modal-shop', 'modal-pack', 'modal-deck', 'modal-gameover'].forEach(hideModal);
+  [
+    'modal-schedule',
+    'modal-round-clear',
+    'modal-shop',
+    'modal-pack',
+    'modal-deck',
+    'modal-gameover'
+  ].forEach(hideModal);
 };
 
 // ================= 系統設定讀寫 =================
@@ -116,6 +127,14 @@ function showHomeScreen() {
   refreshHomeMenu();
 }
 
+function openScheduleModal() {
+  ensurePeriodSchedule(state, db);
+  state.phase = 'schedule';
+  syncUI();
+  renderScheduleModal(state, db, handlers);
+  showModal('modal-schedule');
+}
+
 function enterGameScreen(loadedState) {
   state = normalizeState(loadedState, db);
   uiState.view = 'game';
@@ -132,7 +151,10 @@ function enterGameScreen(loadedState) {
 
   syncUI();
 
-  if (state.phase === 'shop') {
+  if (state.phase === 'schedule') {
+    renderScheduleModal(state, db, handlers);
+    showModal('modal-schedule');
+  } else if (state.phase === 'shop') {
     renderShopModal(state, db, handlers);
     showModal('modal-shop');
   } else if (state.phase === 'gameover') {
@@ -148,6 +170,48 @@ function syncUI() {
 
 // ================= 核心互動處理 =================
 const handlers = {
+  // 排班表：選擇照常開門營業
+  onScheduleStartStage() {
+    if (state.phase !== 'schedule') return;
+    hideModal('modal-schedule');
+
+    const startNotices = runStageStartPosterHooks(state);
+    state.phase = 'playing';
+    startStageDeck(state, db.config, db);
+    audio.playClick();
+    syncUI();
+
+    if (state.activeBossRule) {
+      showToast(`🚨 進入 Boss 關：【${state.activeBossRule.name}】`, 'bad');
+    } else if (startNotices.length > 0) {
+      showToast(startNotices[0], 'info');
+    } else if ((state.stageTempBuffs?.extraHands || 0) > 0 || (state.stageTempBuffs?.extraHandSize || 0) > 0) {
+      showToast('⚡ 公休臨時戰力增益已在本班次生效！', 'good');
+    }
+  },
+
+  // 排班表：選擇門市公休（跳過本關、不領薪水、立即拿福利並前進下一關）
+  onScheduleSkipStage() {
+    if (state.phase !== 'schedule') return;
+    const schedule = ensurePeriodSchedule(state, db);
+    const current = schedule.stages.find(s => s.stageNum === state.stage);
+    if (!current || current.isBoss) {
+      audio.playError();
+      showToast('🔒 週期考核 Boss 關不可公休！', 'bad');
+      return;
+    }
+
+    markScheduleStageStatus(state, state.stage, 'skipped');
+    const msg = applyHolidayPerk(current.perk, state, db);
+    state.stage += 1;
+    ensurePeriodSchedule(state, db);
+
+    audio.playCashRegister();
+    syncUI();
+    renderScheduleModal(state, db, handlers);
+    showToast(msg, 'good');
+  },
+
   onCardClick(cardUid) {
     if (state.phase !== 'playing') return;
 
@@ -225,7 +289,7 @@ const handlers = {
       }
       state.posters.push(item.data);
       if (item.data.effectType === 'free_first_reroll') {
-        state.shop.freeRerollAvailable = true;
+        state.shop.freeRerollsLeft = (state.shop.freeRerollsLeft || 0) + 1;
       }
     } else if (item.kind === 'promo') {
       if (state.promos.length >= db.config.maxPromoSlots) {
@@ -275,7 +339,7 @@ const handlers = {
         }
         state.posters.push(picked.item);
         if (picked.item.effectType === 'free_first_reroll') {
-          state.shop.freeRerollAvailable = true;
+          state.shop.freeRerollsLeft = (state.shop.freeRerollsLeft || 0) + 1;
         }
       } else {
         state.masterDeck.push(picked.item);
@@ -311,7 +375,6 @@ function handleCheckout() {
   state.handsPlayed = (state.handsPlayed || 0) + 1;
   state.handsLeft -= 1;
 
-  // 處理打出的手牌：損毀永久移出牌庫 ／ 可回收直接留回手牌 ／ 其餘進棄牌堆
   const usedSet = new Set(state.selectedUids);
   const brokenSet = new Set(result.brokenUids || []);
   const recycledSet = new Set(result.recycledUids || []);
@@ -325,7 +388,6 @@ function handleCheckout() {
     if (usedSet.has(c.uid)) {
       c.attachedGift = null;
       if (brokenSet.has(c.uid)) {
-        // 易碎品已永久損毀，不再進任何牌堆
         continue;
       } else if (recycledSet.has(c.uid)) {
         c.recycledThisStage = true;
@@ -341,7 +403,6 @@ function handleCheckout() {
   state.selectedUids = [];
   uiState.activePromoUid = null;
 
-  // 顯示本次結帳重點提示（碎裂／爆發／回手／一鼓作氣）
   if (result.forceZeroScore) {
     showToast('⚠️ 一鼓作氣第 2 刀力竭，本筆得分歸 0！', 'bad');
   } else if (brokenSet.size > 0) {
@@ -353,7 +414,6 @@ function handleCheckout() {
     showToast(`♻️ 可回收包裝發動，${recycledSet.size} 張商品直接回到手牌！`, 'good');
   }
 
-  // 判定達標、保命、失敗或繼續抽牌
   if (state.score >= state.targetScore) {
     handleStageClear();
   } else if (state.handsLeft <= 0) {
@@ -377,7 +437,6 @@ function handleCheckout() {
     syncUI();
     showModal('modal-gameover');
   } else {
-    // 異象侵擾 Boss：結帳後隨機抽棄 1 張剩餘手牌
     if (state.activeBossRule?.effect === 'discard_after_checkout' && state.hand.length > 0) {
       const count = state.activeBossRule.value || 1;
       for (let k = 0; k < count && state.hand.length > 0; k++) {
@@ -399,7 +458,6 @@ function handleCheckout() {
 function handleRestock() {
   if (state.phase !== 'playing' || state.discardsLeft <= 0 || state.selectedUids.length === 0) return;
 
-  // 過路進貨收費 Boss：補貨前強制扣錢
   const restockCost =
     state.activeBossRule?.effect === 'restock_cost' ? (state.activeBossRule.value || 3) : 0;
   if (restockCost > 0) {
@@ -438,11 +496,19 @@ function handleStageClear(viaBailout = false) {
   state.phase = 'clear';
   audio.playClear();
 
-  const salary = calcRoundClearSalary(state, db.config);
+  const wasBossStage = !!state.activeBossRule;
+  markScheduleStageStatus(state, state.stage, 'cleared');
+
+  const salary = calcRoundClearSalary(state, db.config, wasBossStage);
   state.money += salary.total;
 
-  // 過關後解除本關封印狀態（讓打烊商店內的貴賓折價海報恢復生效）
-  const wasBossStage = !!state.activeBossRule;
+  // 打贏第 3 關 Boss 時發完年終獎並重置本週期的懸賞與加倍旗標
+  if (wasBossStage) {
+    state.bossBountyBonus = 0;
+    state.doubleNextPerk = false;
+  }
+
+  // 過關後立即解封海報，讓打烊商店內的折價與專櫃海報恢復生效
   state.activeBossRule = null;
   state.sealedPosterUid = null;
   state.dominantCategory = null;
@@ -457,20 +523,29 @@ function handleStageClear(viaBailout = false) {
   const zeroRow = salary.zeroDiscardBonus > 0
     ? `<div style="display:flex;justify-content:space-between;color:#0284c7;"><span>♻️ 零報廢模範店獎金</span><strong>+$${salary.zeroDiscardBonus}</strong></div>`
     : '';
+  const bountyRow = salary.bossBounty > 0
+    ? `<div style="display:flex;justify-content:space-between;color:#d97706;"><span>🏆 公休懸賞・Boss 年終獎</span><strong>+$${salary.bossBounty}</strong></div>`
+    : '';
   const bailoutRow = viaBailout
     ? `<div style="color:#d97706;font-size:0.84rem;font-weight:700;">🚑 本關已啟動總部緊急紓困保命過關</div>`
     : '';
   const bossClearRow = wasBossStage
     ? `<div style="color:#059669;font-size:0.84rem;font-weight:800;">👑 恭喜通過本週期 Boss 考核！</div>`
     : '';
+  const pendingHint =
+    (state.pendingShopPerks?.length || 0) > 0
+      ? `<div style="color:#ea580c;font-size:0.84rem;font-weight:800;">🎁 進打烊商店將一次兌現 ${state.pendingShopPerks.length} 項囤積的公休福利！</div>`
+      : '';
 
   document.getElementById('ui-salary-breakdown').innerHTML = `
     ${bossClearRow}
     ${bailoutRow}
+    ${pendingHint}
     <div style="display:flex;justify-content:space-between;"><span>本班次底薪</span><strong>+$${salary.base}</strong></div>
     <div style="display:flex;justify-content:space-between;"><span>剩餘結帳次數獎金 (${state.handsLeft} 次)</span><strong>+$${salary.handBonus}</strong></div>
     <div style="display:flex;justify-content:space-between;color:#10b981;"><span>營運準備金利息</span><strong>+$${salary.interest}</strong></div>
     ${zeroRow}
+    ${bountyRow}
     <hr style="border:none;border-top:1px solid #e2e8f0;margin:4px 0;">
     <div style="display:flex;justify-content:space-between;font-size:1.1rem;"><span>總計入帳</span><strong style="color:#ea580c;">+$${salary.total}</strong></div>
   `;
@@ -554,6 +629,17 @@ function bindEvents() {
     showHomeScreen();
   };
 
+  // --- 排班表快捷按鈕 ---
+  document.getElementById('btn-schedule-deck').onclick = () => {
+    renderDeckModal(state, db, false);
+    showModal('modal-deck');
+  };
+  document.getElementById('btn-schedule-home').onclick = () => {
+    audio.playClick();
+    showHomeScreen();
+  };
+
+  // --- 遊戲內頂部按鈕 ---
   document.getElementById('btn-back-home').onclick = () => {
     audio.playClick();
     showHomeScreen();
@@ -605,15 +691,19 @@ function bindEvents() {
     syncUI();
     renderShopModal(state, db, handlers);
     showModal('modal-shop');
+
+    if ((state.shop.appliedPerksLog?.length || 0) > 0) {
+      showToast(`🎉 已兌現 ${state.shop.appliedPerksLog.length} 項公休商店福利！`, 'good');
+    }
   };
 
   document.getElementById('btn-shop-reroll').onclick = () => {
-    const isFree = !!state.shop.freeRerollAvailable;
-    const cost = isFree ? 0 : state.shop.rerollCost;
+    const freeLeft = state.shop.freeRerollsLeft || 0;
+    const cost = freeLeft > 0 ? 0 : state.shop.rerollCost;
     if (!canAfford(state, cost)) return;
 
-    if (isFree) {
-      state.shop.freeRerollAvailable = false;
+    if (freeLeft > 0) {
+      state.shop.freeRerollsLeft = freeLeft - 1;
     } else {
       state.money -= cost;
       state.shop.rerollCost += 1;
@@ -627,13 +717,19 @@ function bindEvents() {
 
   document.getElementById('btn-remove-card').onclick = () => {
     const cost = getRemoveCardCost(state, db.config);
-    if (state.shop.removeUsed || !canAfford(state, cost) || state.masterDeck.length <= 5) return;
+    const removeLeft = state.shop.removeLeft ?? 0;
+    if (removeLeft <= 0 || !canAfford(state, cost) || state.masterDeck.length <= 5) return;
+
     renderDeckModal(state, db, true, cardUid => {
       const idx = state.masterDeck.findIndex(c => c.uid === cardUid);
       if (idx !== -1) {
         state.masterDeck.splice(idx, 1);
-        state.money -= cost;
-        state.shop.removeUsed = true;
+        if ((state.shop.freeRemoveUses || 0) > 0) {
+          state.shop.freeRemoveUses -= 1;
+        } else {
+          state.money -= cost;
+        }
+        state.shop.removeLeft = Math.max(0, (state.shop.removeLeft || 1) - 1);
         audio.playCashRegister();
         hideModal('modal-deck');
         syncUI();
@@ -645,6 +741,7 @@ function bindEvents() {
 
   document.getElementById('btn-pack-skip').onclick = () => hideModal('modal-pack');
 
+  // 離開打烊商店後，先進入「3 關排班表」讓店長看公休福利與 Boss 預告
   document.getElementById('btn-next-stage').onclick = () => {
     hideModal('modal-shop');
     state.stage += 1;
@@ -652,19 +749,8 @@ function bindEvents() {
       state.currentNews = state.nextNews;
       state.nextNews = null;
     }
-
-    // 先跑開場併購海報，再抽本關 Boss 與計算動態上限（避免 Boss 封印到剛被吞噬的海報）
-    const startNotices = runStageStartPosterHooks(state);
-    state.phase = 'playing';
-    startStageDeck(state, db.config, db);
     audio.playClick();
-    syncUI();
-
-    if (state.activeBossRule) {
-      showToast(`🚨 進入 Boss 關：【${state.activeBossRule.name}】`, 'bad');
-    } else if (startNotices.length > 0) {
-      showToast(startNotices[0], 'info');
-    }
+    openScheduleModal();
   };
 
   document.getElementById('btn-restart').onclick = () => {
