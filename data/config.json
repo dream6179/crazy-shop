@@ -17,8 +17,8 @@
   "rerollBaseCost": 3,
   "removeCardCost": 4,
   "stageTargetFormula": {
-    "base": 280,
-    "growthRate": 1.42
+    "base": 300,
+    "growthRate": 1.6
   },
   "packs": {
     "product": {
@@ -43,11 +43,11 @@
     }
   },
   "combos": [
-    { "id": "grand_bundle", "name": "全店豪華大禮包", "baseChips": 80, "baseMult": 5.0, "desc": "同時包含 食物 + 飲品 + 商品 + 贈品" },
-    { "id": "event_meal", "name": "活動限定特餐", "baseChips": 45, "baseMult": 3.5, "desc": "食物 + 贈品（含飲品時更強）" },
-    { "id": "bulk_order", "name": "箱購大單", "baseChips": 40, "baseMult": 3.0, "desc": "3 張以上相同分類商品" },
-    { "id": "value_meal", "name": "超值套餐", "baseChips": 30, "baseMult": 2.5, "desc": "食物 + 飲品" },
-    { "id": "drink_addon", "name": "銅板加購", "baseChips": 15, "baseMult": 1.5, "desc": "飲品 + 任意其他卡片" },
+    { "id": "grand_bundle", "name": "全店豪華大禮包", "baseChips": 60, "baseMult": 3.0, "desc": "同時包含 食物 + 飲品 + 商品 + 贈品" },
+    { "id": "event_meal", "name": "活動限定特餐", "baseChips": 35, "baseMult": 2.2, "desc": "食物 + 贈品（含飲品時更強）" },
+    { "id": "bulk_order", "name": "箱購大單", "baseChips": 30, "baseMult": 1.8, "desc": "3 張以上相同分類商品" },
+    { "id": "value_meal", "name": "超值套餐", "baseChips": 20, "baseMult": 1.5, "desc": "食物 + 飲品" },
+    { "id": "drink_addon", "name": "銅板加購", "baseChips": 10, "baseMult": 1.2, "desc": "飲品 + 任意其他卡片" },
     { "id": "single", "name": "單品零買", "baseChips": 0, "baseMult": 1.0, "desc": "無特定組合，依商品總價結算" }
   ]
 }
