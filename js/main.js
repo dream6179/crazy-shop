@@ -25,9 +25,17 @@ import {
   renderDeckModal
 } from './ui_render.js';
 
+const SETTINGS_KEY = 'crazy_store_posx_settings_v1';
+
 let db = null;
 let state = null;
+let settings = {
+  soundEnabled: true,
+  bossEscEnabled: true
+};
+
 const uiState = {
+  view: 'home', // 'home' | 'game'
   activePromoUid: null,
   currentPackChoices: [],
   bossMode: false
@@ -35,8 +43,93 @@ const uiState = {
 
 const showModal = id => document.getElementById(id).classList.remove('hidden');
 const hideModal = id => document.getElementById(id).classList.add('hidden');
+const hideAllGameModals = () => {
+  ['modal-round-clear', 'modal-shop', 'modal-pack', 'modal-deck', 'modal-gameover'].forEach(hideModal);
+};
+
+// ================= 系統設定讀寫 =================
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    if (raw) settings = { ...settings, ...JSON.parse(raw) };
+  } catch (e) {
+    console.warn('讀取設定失敗', e);
+  }
+  applySettingsToUI();
+}
+
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch (e) {
+    console.warn('儲存設定失敗', e);
+  }
+}
+
+function applySettingsToUI() {
+  audio.setMuted(!settings.soundEnabled);
+  document.getElementById('btn-sound').textContent = settings.soundEnabled ? '🔊' : '🔇';
+  document.getElementById('opt-sound').checked = settings.soundEnabled;
+  document.getElementById('opt-boss-esc').checked = settings.bossEscEnabled;
+}
+
+// ================= 首頁與遊戲畫面切換 =================
+function hasActiveSave() {
+  const saved = loadState();
+  return !!(saved && saved.masterDeck && saved.phase !== 'gameover');
+}
+
+function refreshHomeMenu() {
+  const btnContinue = document.getElementById('btn-home-continue');
+  const btnNew = document.getElementById('btn-home-new');
+  const preview = document.getElementById('ui-save-preview');
+
+  if (hasActiveSave()) {
+    const saved = loadState();
+    btnContinue.classList.remove('hidden');
+    preview.textContent = `第 ${saved.stage} 關・資金 $${saved.money}・海報 ${saved.posters?.length || 0} 張`;
+    btnNew.className = 'btn-outline btn-lg menu-btn';
+  } else {
+    btnContinue.classList.add('hidden');
+    btnNew.className = 'btn-primary btn-lg menu-btn';
+  }
+}
+
+function showHomeScreen() {
+  uiState.view = 'home';
+  hideAllGameModals();
+  document.getElementById('app').classList.add('hidden');
+  document.getElementById('home-screen').classList.remove('hidden');
+  refreshHomeMenu();
+}
+
+function enterGameScreen(loadedState) {
+  state = loadedState;
+  uiState.view = 'game';
+  uiState.activePromoUid = null;
+
+  document.getElementById('home-screen').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  hideAllGameModals();
+
+  // 若存檔時剛好停在過關或打烊商店，平滑還原對應畫面不卡死
+  if (state.phase === 'clear') {
+    state.phase = 'shop';
+    initShopForEvening(state, db);
+  }
+
+  syncUI();
+
+  if (state.phase === 'shop') {
+    renderShopModal(state, db, handlers);
+    showModal('modal-shop');
+  } else if (state.phase === 'gameover') {
+    showModal('modal-gameover');
+  }
+}
 
 function syncUI() {
+  if (!state) return;
   saveState(state);
   renderAll(state, db, uiState, handlers);
 }
@@ -46,7 +139,6 @@ const handlers = {
   onCardClick(cardUid) {
     if (state.phase !== 'playing') return;
 
-    // 若正處於「使用禮券/贈品」模式，將促銷卡套用到這張手牌上
     if (uiState.activePromoUid) {
       const promoIdx = state.promos.findIndex(p => p.uid === uiState.activePromoUid);
       const card = state.hand.find(c => c.uid === cardUid);
@@ -65,7 +157,6 @@ const handlers = {
       return;
     }
 
-    // 一般選取／取消選取手牌（最多 5 張）
     const idx = state.selectedUids.indexOf(cardUid);
     if (idx !== -1) {
       state.selectedUids.splice(idx, 1);
@@ -179,7 +270,6 @@ function handleCheckout() {
   const selectedCards = state.hand.filter(c => state.selectedUids.includes(c.uid));
   const result = calculateCheckout(state, selectedCards, db.config, true);
 
-  // 數字彈跳與音效回饋
   audio.playCashRegister();
   const chipsEl = document.getElementById('ui-calc-chips');
   const multEl = document.getElementById('ui-calc-mult');
@@ -192,7 +282,6 @@ function handleCheckout() {
   state.score += result.total;
   state.handsLeft -= 1;
 
-  // 將打出的手牌清掉當輪贈品貼紙後送進棄牌堆
   const usedSet = new Set(state.selectedUids);
   const remainingHand = [];
   for (const c of state.hand) {
@@ -207,7 +296,6 @@ function handleCheckout() {
   state.selectedUids = [];
   uiState.activePromoUid = null;
 
-  // 判定達標、繼續抽牌或失敗
   if (state.score >= state.targetScore) {
     handleStageClear();
   } else if (state.handsLeft <= 0) {
@@ -278,11 +366,96 @@ function toggleBossMode(force) {
     document.getElementById('btn-sound').textContent = '🔇';
   } else {
     overlay.classList.add('hidden');
+    applySettingsToUI();
   }
 }
 
-// ================= 按鈕綁定與初始化 =================
+// ================= 事件綁定 =================
 function bindEvents() {
+  // --- 首頁主選單按鈕 ---
+  document.getElementById('btn-home-continue').onclick = () => {
+    const saved = loadState();
+    if (!saved) return;
+    audio.playClick();
+    enterGameScreen(saved);
+  };
+
+  document.getElementById('btn-home-new').onclick = () => {
+    if (hasActiveSave()) {
+      const ok = confirm('偵測到進行中的門市進度，開始新遊戲將會覆蓋舊存檔，確定要重新開張嗎？');
+      if (!ok) return;
+    }
+    audio.playCashRegister();
+    clearSave();
+    enterGameScreen(createInitialState(db));
+  };
+
+  document.getElementById('btn-home-tutorial').onclick = () => {
+    audio.playClick();
+    showModal('modal-tutorial');
+  };
+
+  document.getElementById('btn-home-settings').onclick = () => {
+    audio.playClick();
+    showModal('modal-settings');
+  };
+
+  // --- 教學 & 設定彈窗 ---
+  document.getElementById('btn-close-tutorial').onclick = () => {
+    audio.playClick();
+    hideModal('modal-tutorial');
+  };
+
+  document.getElementById('btn-close-settings').onclick = () => {
+    audio.playClick();
+    hideModal('modal-settings');
+  };
+
+  document.getElementById('opt-sound').onchange = e => {
+    settings.soundEnabled = e.target.checked;
+    saveSettings();
+    applySettingsToUI();
+    if (settings.soundEnabled) audio.playClick();
+  };
+
+  document.getElementById('opt-boss-esc').onchange = e => {
+    settings.bossEscEnabled = e.target.checked;
+    saveSettings();
+  };
+
+  document.getElementById('btn-settings-clear-save').onclick = () => {
+    if (!confirm('確定要清除所有本機遊戲進度嗎？此操作無法復原。')) return;
+    clearSave();
+    state = null;
+    audio.playClick();
+    hideModal('modal-settings');
+    showHomeScreen();
+  };
+
+  // --- 遊戲內頂部按鈕 ---
+  document.getElementById('btn-back-home').onclick = () => {
+    audio.playClick();
+    showHomeScreen();
+  };
+
+  document.getElementById('btn-rules').onclick = () => {
+    audio.playClick();
+    showModal('modal-tutorial');
+  };
+
+  document.getElementById('btn-game-settings').onclick = () => {
+    audio.playClick();
+    showModal('modal-settings');
+  };
+
+  document.getElementById('btn-sound').onclick = () => {
+    settings.soundEnabled = !settings.soundEnabled;
+    saveSettings();
+    applySettingsToUI();
+    if (settings.soundEnabled) audio.playClick();
+  };
+
+  // --- 遊戲核心操作 ---
   document.getElementById('btn-checkout').onclick = handleCheckout;
   document.getElementById('btn-restock').onclick = handleRestock;
 
@@ -360,49 +533,31 @@ function bindEvents() {
   document.getElementById('btn-restart').onclick = () => {
     hideModal('modal-gameover');
     clearSave();
-    state = createInitialState(db);
-    syncUI();
+    enterGameScreen(createInitialState(db));
   };
 
-  document.getElementById('btn-sound').onclick = () => {
-    const muted = audio.toggleMute();
-    document.getElementById('btn-sound').textContent = muted ? '🔇' : '🔊';
+  document.getElementById('btn-gameover-home').onclick = () => {
+    clearSave();
+    state = null;
+    showHomeScreen();
   };
 
-  document.getElementById('btn-rules').onclick = () => {
-    alert(
-      '【瘋狂商店 // POS-X 快速指南】\n\n' +
-      '1. 挑選 1~5 張商品刷條碼湊組合：超值套餐（食+飲）、箱購大單（3同類）、活動特餐（食+贈品）、全店大禮包（食+飲+商+贈品）。\n' +
-      '2. 禮券可永久提高商品底價；贈品貼在手牌上當輪生效。\n' +
-      '3. 每存 $5 過關領 $1 利息（上限 $5）；每 3 關更換經濟新聞，買保險海報可降悲劇率。\n' +
-      '4. 海報可按 ◀ ▶ 排陣型，將主力海報夾在「左右聯動看板」中間可觸發 3 重連擊！\n' +
-      '5. 上班隨時按 Esc 可一鍵切換為亮白 ERP 盤點報表並靜音。'
-    );
-  };
-
+  // --- 老闆鍵（首頁與遊戲中皆可隨時觸發） ---
   document.getElementById('btn-boss-key').onclick = () => toggleBossMode(true);
   document.getElementById('btn-exit-boss').onclick = () => toggleBossMode(false);
   window.addEventListener('keydown', e => {
-    if (e.key === 'Escape') toggleBossMode();
+    if (e.key === 'Escape' && (settings.bossEscEnabled || uiState.bossMode)) {
+      toggleBossMode();
+    }
   });
 }
 
 async function bootstrap() {
   try {
     db = await loadGameData();
-    const saved = loadState();
-    state = saved && saved.masterDeck ? saved : createInitialState(db);
-
+    loadSettings();
     bindEvents();
-    syncUI();
-
-    // 若重整頁面時正好停在商店或結算畫面，自動把對應彈窗補回來
-    if (state.phase === 'shop') {
-      renderShopModal(state, db, handlers);
-      showModal('modal-shop');
-    } else if (state.phase === 'gameover') {
-      showModal('modal-gameover');
-    }
+    showHomeScreen();
   } catch (err) {
     console.error(err);
     document.body.innerHTML = `
