@@ -1,0 +1,62 @@
+[
+  {
+    "id": "drink_greentea",
+    "name": "無糖冷泡綠茶",
+    "icon": "🍵",
+    "category": "drink",
+    "basePrice": 25,
+    "shopPrice": 3,
+    "starterCount": 3,
+    "unlockStage": 1,
+    "rarity": "common",
+    "desc": "百搭解膩，湊超值套餐最穩的夥伴。"
+  },
+  {
+    "id": "drink_americano",
+    "name": "冰美式咖啡",
+    "icon": "☕",
+    "category": "drink",
+    "basePrice": 40,
+    "shopPrice": 4,
+    "starterCount": 2,
+    "unlockStage": 1,
+    "rarity": "common",
+    "desc": "上班族續命水，早班必備基本盤。"
+  },
+  {
+    "id": "drink_cola",
+    "name": "檸檬鹹話梅可樂",
+    "icon": "🥤",
+    "category": "drink",
+    "basePrice": 50,
+    "shopPrice": 5,
+    "starterCount": 0,
+    "unlockStage": 1,
+    "rarity": "uncommon",
+    "desc": "特調暢快氣泡飲，單價略高且好搭套餐。"
+  },
+  {
+    "id": "drink_oolong",
+    "name": "現萃烏龍拿鐵",
+    "icon": "🧋",
+    "category": "drink",
+    "basePrice": 65,
+    "shopPrice": 6,
+    "starterCount": 0,
+    "unlockStage": 2,
+    "rarity": "rare",
+    "desc": "微糖微冰剛剛好，手搖級熱銷飲品。"
+  },
+  {
+    "id": "drink_plum",
+    "name": "古法冰鎮烏梅汁",
+    "icon": "🏺",
+    "category": "drink",
+    "basePrice": 85,
+    "shopPrice": 8,
+    "starterCount": 0,
+    "unlockStage": 4,
+    "rarity": "epic",
+    "desc": "老饕指定囤貨款，湊箱購大單收益驚人。"
+  }
+]
