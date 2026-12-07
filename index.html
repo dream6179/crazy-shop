@@ -315,6 +315,31 @@
     </div>
   </div>
 
+  <!-- 3B. 本週期 3 關排班表（決定開門營業或門市公休） -->
+  <div id="modal-schedule" class="modal-backdrop hidden">
+    <div class="modal-card modal-wide">
+      <div class="shop-header">
+        <div>
+          <h2 id="ui-schedule-period">📅 第 1 檔期門市排班表</h2>
+          <p class="shop-sub" id="ui-schedule-news">市場快報載入中...</p>
+        </div>
+        <div class="schedule-top-right">
+          <div class="shop-wallet">
+            資金：<strong>$<span id="ui-schedule-money">10</span></strong>
+          </div>
+          <button id="btn-schedule-deck" class="btn-outline" style="padding:6px 10px;font-size:0.82rem;">📦 看庫存</button>
+          <button id="btn-schedule-home" class="btn-ghost" title="返回首頁">🏠</button>
+        </div>
+      </div>
+
+      <!-- 已囤積的公休福利與懸賞清單 -->
+      <div id="ui-schedule-pending" class="pending-perks-bar hidden"></div>
+
+      <!-- 3 關排班卡片（第 1 關 / 第 2 關 / 第 3 關 Boss） -->
+      <div id="schedule-grid" class="schedule-grid"></div>
+    </div>
+  </div>
+
   <!-- 3. 開卡包 3 選 1 視窗 -->
   <div id="modal-pack" class="modal-backdrop hidden">
     <div class="modal-card modal-wide">
