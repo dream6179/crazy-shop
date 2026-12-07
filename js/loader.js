@@ -8,7 +8,8 @@ export async function loadGameData() {
     posters: './data/posters.json',
     traits: './data/traits.json',
     news: './data/news_events.json',
-    bossRules: './data/boss_rules.json'
+    bossRules: './data/boss_rules.json',
+    holidayPerks: './data/holiday_perks.json'
   };
 
   const entries = Object.entries(files);
@@ -22,7 +23,6 @@ export async function loadGameData() {
 
   const db = Object.fromEntries(results);
 
-  // 合併所有一般商品卡，方便圖鑑查詢與生成開局牌庫
   db.allProducts = [...db.food, ...db.drink, ...db.goods];
   db.productMap = new Map(db.allProducts.map(c => [c.id, c]));
   db.productMap.set(db.special.wildcard.id, db.special.wildcard);
@@ -31,6 +31,7 @@ export async function loadGameData() {
   db.promoMap = new Map(db.special.promos.map(p => [p.id, p]));
   db.newsMap = new Map(db.news.map(n => [n.id, n]));
   db.bossRuleMap = new Map(db.bossRules.map(b => [b.id, b]));
+  db.holidayPerkMap = new Map(db.holidayPerks.map(h => [h.id, h]));
 
   return db;
 }
