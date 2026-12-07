@@ -1,0 +1,109 @@
+[
+  {
+    "id": "poster_copy_left",
+    "name": "左翼聯動看板",
+    "icon": "⬅️",
+    "shopPrice": 9,
+    "rarity": "rare",
+    "effectType": "copy_left",
+    "desc": "複製並再次執行「左側相鄰」海報的效果（若對象也是複製海報則無效空白）。"
+  },
+  {
+    "id": "poster_copy_right",
+    "name": "右翼聯動看板",
+    "icon": "➡️",
+    "shopPrice": 9,
+    "rarity": "rare",
+    "effectType": "copy_right",
+    "desc": "複製並再次執行「右側相鄰」海報的效果（若對象也是複製海報則無效空白）。"
+  },
+  {
+    "id": "poster_drink_mult",
+    "name": "第二件暢飲海報",
+    "icon": "🧊",
+    "shopPrice": 6,
+    "rarity": "common",
+    "effectType": "per_category_mult",
+    "targetCategory": "drink",
+    "value": 1.5,
+    "desc": "結帳每包含 1 張飲品，促銷倍率 +1.5。"
+  },
+  {
+    "id": "poster_food_chips",
+    "name": "熱騰騰熟食立牌",
+    "icon": "🔥",
+    "shopPrice": 6,
+    "rarity": "common",
+    "effectType": "per_category_chips",
+    "targetCategory": "food",
+    "value": 30,
+    "desc": "結帳每包含 1 張食物，商品額額外 +$30。"
+  },
+  {
+    "id": "poster_goods_mult",
+    "name": "量販箱購特惠牌",
+    "icon": "📦",
+    "shopPrice": 7,
+    "rarity": "uncommon",
+    "effectType": "combo_mult",
+    "targetCombo": "bulk_order",
+    "value": 3.0,
+    "desc": "打出「箱購大單」時，促銷倍率額外 +3.0。"
+  },
+  {
+    "id": "poster_meal_master",
+    "name": "黃金套餐推薦板",
+    "icon": "⭐",
+    "shopPrice": 7,
+    "rarity": "uncommon",
+    "effectType": "combo_mult",
+    "targetCombo": "value_meal",
+    "value": 2.5,
+    "desc": "打出「超值套餐」時，促銷倍率額外 +2.5。"
+  },
+  {
+    "id": "poster_insurance",
+    "name": "商業綜合營運險",
+    "icon": "🛡️",
+    "shopPrice": 7,
+    "rarity": "uncommon",
+    "effectType": "risk_and_chips",
+    "riskReduction": 0.25,
+    "chipsBonus": 20,
+    "desc": "下期悲劇新聞發生率 -25%，且每筆結帳基礎商品額 +$20。"
+  },
+  {
+    "id": "poster_pr_sop",
+    "name": "危機公關 SOP",
+    "icon": "📣",
+    "shopPrice": 8,
+    "rarity": "rare",
+    "effectType": "risk_and_mult",
+    "riskReduction": 0.2,
+    "multBonus": 1.5,
+    "desc": "下期悲劇新聞發生率 -20%，且每筆結帳促銷倍率 +1.5。"
+  },
+  {
+    "id": "poster_burn_ad",
+    "name": "砸錢投社群廣告",
+    "icon": "💸",
+    "shopPrice": 8,
+    "rarity": "rare",
+    "effectType": "burn_mult_mul",
+    "goldCost": 2,
+    "multMul": 1.5,
+    "desc": "【雙面刃】每次結帳消耗 $2 資金，使總倍率 ×1.5（資金不足則不啟動）。"
+  },
+  {
+    "id": "poster_burn_vip",
+    "name": "尊榮黑卡接待台",
+    "icon": "💎",
+    "shopPrice": 9,
+    "rarity": "epic",
+    "effectType": "burn_category_chips",
+    "goldCost": 3,
+    "targetCategory": "goods",
+    "chipsMul": 2.5,
+    "desc": "【雙面刃】結帳含商品類時消耗 $3，使該類商品基礎額 ×2.5（資金不足則不啟動）。"
+  }
+]
