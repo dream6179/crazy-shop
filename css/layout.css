@@ -1182,3 +1182,43 @@ html, body {
     gap: 6px;
   }
 }
+
+/* ================= 4 種週期卡包排版與標籤 ================= */
+#shop-packs.shop-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.pack-tier-premium {
+  border-color: #fdba74;
+  background: linear-gradient(180deg, #fff7ed 0%, #ffffff 100%);
+}
+
+.pack-tier-cheap {
+  border-color: #bae6fd;
+  background: linear-gradient(180deg, #f0f9ff 0%, #ffffff 100%);
+}
+
+.pack-tag {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.tag-premium {
+  background: #ffedd5;
+  color: #c2410c;
+}
+
+.tag-cheap {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+@media (max-width: 960px), (max-height: 620px) {
+  #shop-packs.shop-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
