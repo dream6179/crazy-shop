@@ -3,7 +3,11 @@ import {
   createCardInstance,
   createPosterInstance,
   getWildcardCount,
-  calcTragedyChance
+  calcTragedyChance,
+  getDiscountedPrice,
+  getShopExtraSlots,
+  hasFreeFirstReroll,
+  getInterestMultiplier
 } from './state.js';
 
 const HIGH_RARITIES = ['rare', 'epic', 'legendary'];
@@ -15,28 +19,59 @@ const CHEAP_PRODUCT_THEMES = [
 ];
 
 const CHEAP_POSTER_THEMES = [
-  { id: 'basic', label: '基礎營運主題', types: ['per_category_mult', 'per_category_chips', 'combo_mult'] },
-  { id: 'risk', label: '公關避險主題', types: ['risk_and_chips', 'risk_and_mult'] },
-  { id: 'tactical', label: '聯動與廣告主題', types: ['copy_left', 'copy_right', 'burn_mult_mul', 'burn_category_chips'] }
+  {
+    id: 'basic',
+    label: '基礎與養成主題',
+    types: ['per_category_mult', 'per_category_chips', 'combo_mult', 'decay_mult', 'random_mult', 'scale_on_card_add', 'scale_on_promo_use']
+  },
+  {
+    id: 'risk',
+    label: '金融與避險主題',
+    types: ['risk_and_chips', 'risk_and_mult', 'bailout_save', 'zero_discard_bonus', 'overdraft', 'interest_boost', 'money_to_mult', 'low_money_chips']
+  },
+  {
+    id: 'tactical',
+    label: '一刀與聯動主題',
+    types: ['copy_left', 'copy_right', 'lock_one_hand', 'first_hand_burst', 'last_hand_burst', 'burn_mult_mul', 'burn_category_chips', 'eat_right_poster']
+  },
+  {
+    id: 'license',
+    label: '門市營運執照主題',
+    types: ['shop_discount', 'hand_size_bonus', 'discard_bonus', 'shop_extra_slot', 'free_first_reroll']
+  }
 ];
 
 function pickRandom(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
 }
 
-export function calcInterest(money, cfg) {
-  return Math.min(cfg.maxInterest, Math.floor(Math.max(0, money) / cfg.interestStep));
+export function calcInterest(money, cfg, state = null) {
+  const baseSteps = Math.min(cfg.maxInterest, Math.floor(Math.max(0, money) / cfg.interestStep));
+  const mul = state ? getInterestMultiplier(state) : 1;
+  return baseSteps * mul;
 }
 
 export function calcRoundClearSalary(state, cfg) {
   const base = cfg.baseClearReward;
   const handBonus = state.handsLeft * cfg.rewardPerRemainingHand;
-  const interest = calcInterest(state.money, cfg);
+  const interest = calcInterest(state.money, cfg, state);
+
+  // 零報廢模範店：本關完全沒用過補貨，依剩餘補貨次數發獎金
+  let zeroDiscardBonus = 0;
+  if ((state.discardsUsed || 0) === 0 && state.discardsLeft > 0) {
+    for (const p of state.posters || []) {
+      if (p.effectType === 'zero_discard_bonus') {
+        zeroDiscardBonus += state.discardsLeft * (p.goldPerDiscard || 2);
+      }
+    }
+  }
+
   return {
     base,
     handBonus,
     interest,
-    total: base + handBonus + interest
+    zeroDiscardBonus,
+    total: base + handBonus + interest + zeroDiscardBonus
   };
 }
 
@@ -75,7 +110,7 @@ export function prepareNextPeriodNews(state, db) {
   };
 }
 
-// 確保「3 關一週期」的卡包庫存與便宜包隨機主題（週期內進商店不重置）
+// 確保「3 關一週期」的卡包庫存與便宜包隨機主題
 export function ensurePeriodPacks(state, db) {
   const cfg = db.config;
   const periodIndex = Math.floor((state.stage - 1) / cfg.periodLength);
@@ -107,10 +142,18 @@ export function ensurePeriodPacks(state, db) {
 export function getPackPrice(packKey, state, cfg) {
   const packCfg = cfg.packs[packKey];
   const bought = state.packPeriod?.bought?.[packKey] || 0;
-  return packCfg.basePrice + bought * (packCfg.priceIncrement || 0);
+  const raw = packCfg.basePrice + bought * (packCfg.priceIncrement || 0);
+  return getDiscountedPrice(raw, state);
 }
 
-// 取得卡包顯示資訊（便宜包動態帶入本週期的隨機主題與 2/4 選 1）
+export function getSinglePrice(entry, state) {
+  return getDiscountedPrice(entry.price, state);
+}
+
+export function getRemoveCardCost(state, cfg) {
+  return getDiscountedPrice(cfg.removeCardCost, state);
+}
+
 export function getPackDisplayMeta(packKey, state, cfg) {
   const packCfg = cfg.packs[packKey];
   if (packCfg.tier === 'cheap') {
@@ -134,59 +177,61 @@ export function getPackDisplayMeta(packKey, state, cfg) {
   };
 }
 
-// 生成今日批發特惠單品貨架
+// 生成今日批發特惠單品貨架（支援【黃金陳列專櫃】額外增加欄位）
 export function generateShopSingles(state, db) {
   const cfg = db.config;
   const unlockedProducts = db.allProducts.filter(p => (p.unlockStage || 1) <= state.stage);
   const items = [];
 
-  const pTemplate = pickRandom(db.posters);
-  items.push({
-    uid: uid('shop'),
-    kind: 'poster',
-    price: pTemplate.shopPrice,
-    sold: false,
-    data: createPosterInstance(pTemplate, [])
-  });
-
-  const canSpawnWild = getWildcardCount(state, db.special.wildcard.id) < cfg.maxWildcards;
-  const spawnWild = canSpawnWild && Math.random() < 0.14;
-  const prodTemplate = spawnWild ? db.special.wildcard : pickRandom(unlockedProducts);
-  items.push({
-    uid: uid('shop'),
-    kind: 'product',
-    price: prodTemplate.shopPrice,
-    sold: false,
-    data: createCardInstance(prodTemplate, [])
-  });
-
-  const promo1 = pickRandom(db.special.promos);
-  items.push({
-    uid: uid('shop'),
-    kind: 'promo',
-    price: promo1.shopPrice,
-    sold: false,
-    data: { uid: uid('promo'), ...promo1 }
-  });
-
-  if (Math.random() < 0.5) {
-    const promo2 = pickRandom(db.special.promos);
-    items.push({
-      uid: uid('shop'),
-      kind: 'promo',
-      price: promo2.shopPrice,
-      sold: false,
-      data: { uid: uid('promo'), ...promo2 }
-    });
-  } else {
-    const pTemplate2 = pickRandom(db.posters);
+  const pushRandomPoster = () => {
+    const pTemplate = pickRandom(db.posters);
     items.push({
       uid: uid('shop'),
       kind: 'poster',
-      price: pTemplate2.shopPrice,
+      price: pTemplate.shopPrice,
       sold: false,
-      data: createPosterInstance(pTemplate2, [])
+      data: createPosterInstance(pTemplate, [])
     });
+  };
+
+  const pushRandomProduct = () => {
+    const canSpawnWild = getWildcardCount(state, db.special.wildcard.id) < cfg.maxWildcards;
+    const spawnWild = canSpawnWild && Math.random() < 0.14;
+    const prodTemplate = spawnWild ? db.special.wildcard : pickRandom(unlockedProducts);
+    items.push({
+      uid: uid('shop'),
+      kind: 'product',
+      price: prodTemplate.shopPrice,
+      sold: false,
+      data: createCardInstance(prodTemplate, [])
+    });
+  };
+
+  const pushRandomPromo = () => {
+    const promo = pickRandom(db.special.promos);
+    items.push({
+      uid: uid('shop'),
+      kind: 'promo',
+      price: promo.shopPrice,
+      sold: false,
+      data: { uid: uid('promo'), ...promo }
+    });
+  };
+
+  // 基本 4 格
+  pushRandomPoster();
+  pushRandomProduct();
+  pushRandomPromo();
+  if (Math.random() < 0.5) pushRandomPromo();
+  else pushRandomPoster();
+
+  // 營運執照【黃金陳列專櫃】追加格位
+  const extraSlots = getShopExtraSlots(state);
+  for (let i = 0; i < extraSlots; i++) {
+    const r = Math.random();
+    if (r < 0.5) pushRandomPoster();
+    else if (r < 0.85) pushRandomProduct();
+    else pushRandomPromo();
   }
 
   return items;
@@ -197,6 +242,7 @@ export function initShopForEvening(state, db) {
   state.shop = {
     singles: generateShopSingles(state, db),
     rerollCost: db.config.rerollBaseCost,
+    freeRerollAvailable: hasFreeFirstReroll(state),
     removeUsed: false
   };
 }
@@ -258,7 +304,6 @@ export function generatePackChoices(packKey, state, db) {
         tpl = db.special.wildcard;
         wildIncluded = true;
       } else if (isPremium && highPool.length > 0 && Math.random() < 0.55) {
-        // 高級包提高抽到高級卡（可帶倍率詞條）的機率
         tpl = pickRandom(highPool);
       } else {
         tpl = pickRandom(unlocked);
@@ -276,8 +321,12 @@ export function generatePackChoices(packKey, state, db) {
       if (themed.length > 0) pool = themed;
     }
 
+    // 盡量抽不重複的海報選項
+    const pickPool = [...pool];
     for (let i = 0; i < count; i++) {
-      const tpl = pickRandom(pool);
+      const src = pickPool.length > 0 ? pickPool : pool;
+      const idx = Math.floor(Math.random() * src.length);
+      const tpl = src === pickPool ? pickPool.splice(idx, 1)[0] : src[idx];
       const traits = rollPosterTraits(db.traits.posterTraits, isPremium, isPremium ? 0.22 : 0);
       choices.push({
         kind: 'poster',
