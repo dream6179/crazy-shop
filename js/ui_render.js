@@ -1,10 +1,20 @@
 import {
   getOccupiedPosterSlots,
   getWildcardCount,
-  calcTragedyChance
+  calcTragedyChance,
+  getMinMoney,
+  canAfford,
+  getShopDiscountRate
 } from './state.js';
 import { calculateCheckout, getEffectiveCardPrice } from './engine_poster.js';
-import { calcInterest, getPackPrice, getPackDisplayMeta, ensurePeriodPacks } from './engine_market.js';
+import {
+  calcInterest,
+  getPackPrice,
+  getSinglePrice,
+  getRemoveCardCost,
+  getPackDisplayMeta,
+  ensurePeriodPacks
+} from './engine_market.js';
 
 const CAT_LABELS = {
   food: '食物',
@@ -12,6 +22,43 @@ const CAT_LABELS = {
   goods: '商品',
   wildcard: '全能萬能'
 };
+
+let toastTimer = null;
+export function showToast(message, type = 'info') {
+  let el = document.getElementById('pos-toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'pos-toast';
+    Object.assign(el.style, {
+      position: 'fixed',
+      bottom: '20px',
+      left: '50%',
+      transform: 'translateX(-50%)',
+      padding: '10px 18px',
+      borderRadius: '999px',
+      fontWeight: '700',
+      fontSize: '0.9rem',
+      zIndex: '5000',
+      boxShadow: '0 10px 25px rgba(15,23,42,0.2)',
+      transition: 'opacity 0.25s ease',
+      pointerEvents: 'none',
+      maxWidth: '90vw',
+      textAlign: 'center'
+    });
+    document.body.appendChild(el);
+  }
+
+  el.textContent = message;
+  el.style.background =
+    type === 'bad' ? '#dc2626' : type === 'good' ? '#059669' : '#0f172a';
+  el.style.color = '#ffffff';
+  el.style.opacity = '1';
+
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.style.opacity = '0';
+  }, 2600);
+}
 
 function renderTraitBadges(traits = []) {
   if (!traits || traits.length === 0) return '';
@@ -24,6 +71,22 @@ function renderTraitBadges(traits = []) {
     .join('')}</div>`;
 }
 
+function getPosterRuntimeBadge(p) {
+  if (p.effectType === 'decay_mult') {
+    const val = p.runtime?.currentMult ?? p.initialMult ?? 0;
+    return `<div style="font-size:0.72rem;font-weight:800;color:#ea580c;margin-top:2px;">目前 +${val.toFixed(1)} 倍</div>`;
+  }
+  if (p.effectType === 'scale_on_card_add' || p.effectType === 'eat_right_poster') {
+    const val = p.runtime?.bonusMult || 0;
+    return `<div style="font-size:0.72rem;font-weight:800;color:#059669;margin-top:2px;">已累積 +${val.toFixed(2)} 倍</div>`;
+  }
+  if (p.effectType === 'scale_on_promo_use') {
+    const val = p.runtime?.bonusChips || 0;
+    return `<div style="font-size:0.72rem;font-weight:800;color:#0284c7;margin-top:2px;">已累積 +$${val}</div>`;
+  }
+  return '';
+}
+
 export function renderAll(state, db, uiState, handlers) {
   const cfg = db.config;
 
@@ -31,9 +94,15 @@ export function renderAll(state, db, uiState, handlers) {
   document.getElementById('ui-stage').textContent = state.stage;
   const remainInPeriod = cfg.periodLength - ((state.stage - 1) % cfg.periodLength);
   document.getElementById('ui-period-countdown').textContent = `檔期剩 ${remainInPeriod} 關`;
-  document.getElementById('ui-money').textContent = state.money;
-  const estInterest = calcInterest(state.money, cfg);
-  document.getElementById('ui-interest-preview').textContent = `(+$${estInterest}息)`;
+
+  const moneyEl = document.getElementById('ui-money');
+  moneyEl.textContent = state.money;
+  moneyEl.style.color = state.money < 0 ? '#dc2626' : '';
+
+  const estInterest = calcInterest(state.money, cfg, state);
+  const minMoney = getMinMoney(state);
+  const debtHint = minMoney < 0 ? `・透支${minMoney}` : '';
+  document.getElementById('ui-interest-preview').textContent = `(+$${estInterest}息${debtHint})`;
 
   // 2. 經濟新聞條
   const newsBar = document.getElementById('ui-news-bar');
@@ -45,10 +114,10 @@ export function renderAll(state, db, uiState, handlers) {
   const riskPct = Math.round(calcTragedyChance(state, cfg) * 100);
   document.getElementById('ui-risk-meter').textContent = `下期悲劇率 ${riskPct}%`;
 
-  // 3. 海報牆（含左右換位與賣出）
+  // 3. 海報牆
   renderPosters(state, cfg, handlers);
 
-  // 4. 促銷卡槽（禮券 / 贈品）
+  // 4. 促銷卡槽
   renderPromos(state, cfg, uiState, handlers);
 
   // 5. 收銀機即時預覽計分板
@@ -81,8 +150,9 @@ function renderPosters(state, cfg, handlers) {
     el.title = p.desc;
     el.innerHTML = `
       <div>
-        <div style="font-weight:800;font-size:0.86rem;">${p.icon} ${p.name}</div>
-        <div style="font-size:0.72rem;color:#475569;margin-top:3px;">${p.desc}</div>
+        <div style="font-weight:800;font-size:0.84rem;">${p.icon} ${p.name}</div>
+        <div style="font-size:0.71rem;color:#475569;margin-top:2px;">${p.desc}</div>
+        ${getPosterRuntimeBadge(p)}
         ${renderTraitBadges(p.traits)}
       </div>
       <div class="poster-controls">
@@ -140,18 +210,23 @@ function renderRegister(state, cfg) {
   const pct = Math.min(100, Math.round((state.score / state.targetScore) * 100));
   document.getElementById('ui-score-bar').style.width = `${pct}%`;
 
-  // 依據手牌目前順序抓出選中的卡片
   const selectedCards = state.hand.filter(c => state.selectedUids.includes(c.uid));
   const preview = calculateCheckout(state, selectedCards, cfg, false);
 
   document.getElementById('ui-combo-name').textContent = preview.combo.name;
   document.getElementById('ui-calc-chips').textContent = `$${preview.chips}`;
-  document.getElementById('ui-calc-mult').textContent = preview.mult.toFixed(1);
+  document.getElementById('ui-calc-mult').textContent = preview.forceZeroScore
+    ? '0.0'
+    : `${preview.hasRandom ? '~' : ''}${preview.mult.toFixed(1)}`;
 
   const warnBox = document.getElementById('ui-cost-warning');
-  if (preview.goldSpent > 0) {
+  const warnings = [];
+  if (preview.goldSpent > 0) warnings.push(`💸 預計消耗 -$${preview.goldSpent}`);
+  if (preview.forceZeroScore) warnings.push(`⚠️ 【一鼓作氣】第 2 刀副作用：本筆得分強制歸 0！`);
+
+  if (warnings.length > 0) {
     warnBox.classList.remove('hidden');
-    document.getElementById('ui-est-cost').textContent = preview.goldSpent;
+    warnBox.innerHTML = warnings.join(' ｜ ');
   } else {
     warnBox.classList.add('hidden');
   }
@@ -203,14 +278,22 @@ export function renderShopModal(state, db, handlers) {
   const cfg = db.config;
   ensurePeriodPacks(state, db);
 
-  document.getElementById('ui-shop-money').textContent = state.money;
-  document.getElementById('ui-reroll-cost').textContent = state.shop.rerollCost;
-  document.getElementById('ui-remove-cost').textContent = cfg.removeCardCost;
+  const minMoney = getMinMoney(state);
+  const discountPct = Math.round(getShopDiscountRate(state) * 100);
+  const walletText = minMoney < 0 ? `${state.money} (可透支至 ${minMoney})` : `${state.money}`;
+  document.getElementById('ui-shop-money').textContent = walletText;
+
+  const rerollCost = state.shop.freeRerollAvailable ? 0 : state.shop.rerollCost;
+  document.getElementById('ui-reroll-cost').textContent = rerollCost === 0 ? '0 免費' : rerollCost;
+
+  const removeCost = getRemoveCardCost(state, cfg);
+  document.getElementById('ui-remove-cost').textContent = removeCost;
 
   const stagesUntilPackRefresh = cfg.periodLength - ((state.stage - 1) % cfg.periodLength);
   const packTitleEl = document.querySelector('#modal-shop .shop-section h3');
   if (packTitleEl) {
-    packTitleEl.innerHTML = `🎁 週期批發卡包 <small>每 ${cfg.periodLength} 關刷新一次（剩 ${stagesUntilPackRefresh} 關補貨）</small>`;
+    const discTag = discountPct > 0 ? `・🏷️ 貴賓全館 -${discountPct}%` : '';
+    packTitleEl.innerHTML = `🎁 週期批發卡包 <small>每 ${cfg.periodLength} 關刷新一次（剩 ${stagesUntilPackRefresh} 關補貨${discTag}）</small>`;
   }
 
   const hintEl = document.getElementById('ui-shop-news-hint');
@@ -242,7 +325,7 @@ export function renderShopModal(state, db, handlers) {
       </div>
       <div>
         <div style="font-size:0.74rem;color:#64748b;margin-bottom:5px;">本週期剩餘：${remain} / ${meta.limitPerPeriod} 包</div>
-        <button class="${meta.tier === 'premium' ? 'btn-primary' : 'btn-secondary'} btn-block" ${remain <= 0 || state.money < price ? 'disabled' : ''}>
+        <button class="${meta.tier === 'premium' ? 'btn-primary' : 'btn-secondary'} btn-block" ${remain <= 0 || !canAfford(state, price) ? 'disabled' : ''}>
           ${remain <= 0 ? '本週期已售罄' : `購買開包 ($${price})`}
         </button>
       </div>
@@ -256,6 +339,7 @@ export function renderShopModal(state, db, handlers) {
   singlesEl.innerHTML = '';
   state.shop.singles.forEach(entry => {
     const d = entry.data;
+    const price = getSinglePrice(entry, state);
     const kindTag = entry.kind === 'poster' ? '📌海報' : entry.kind === 'promo' ? '🎟️促銷' : '🛒商品';
     const card = document.createElement('div');
     card.className = 'shop-item';
@@ -267,17 +351,17 @@ export function renderShopModal(state, db, handlers) {
           ${d.desc || `基礎單價 $${d.basePrice}`}
         </p>
       </div>
-      <button class="btn-secondary btn-block" ${entry.sold || state.money < entry.price ? 'disabled' : ''}>
-        ${entry.sold ? '已購入' : `購入 ($${entry.price})`}
+      <button class="btn-secondary btn-block" ${entry.sold || !canAfford(state, price) ? 'disabled' : ''}>
+        ${entry.sold ? '已購入' : `購入 ($${price})`}
       </button>
     `;
     card.querySelector('button').onclick = () => handlers.onBuySingle(entry.uid);
     singlesEl.appendChild(card);
   });
 
-  document.getElementById('btn-shop-reroll').disabled = state.money < state.shop.rerollCost;
+  document.getElementById('btn-shop-reroll').disabled = !canAfford(state, rerollCost);
   document.getElementById('btn-remove-card').disabled =
-    state.shop.removeUsed || state.money < cfg.removeCardCost || state.masterDeck.length <= 5;
+    state.shop.removeUsed || !canAfford(state, removeCost) || state.masterDeck.length <= 5;
 }
 
 export function renderPackModal(packMeta, choices, onPick) {
