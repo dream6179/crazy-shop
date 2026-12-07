@@ -1134,3 +1134,51 @@ html, body {
     display: flex;
   }
 }
+
+/* ================= 打烊商店 & 開卡包加寬優化 ================= */
+.modal-wide {
+  max-width: min(1080px, 95vw);
+  padding: 20px 24px;
+}
+
+/* 高級卡包：兩張大卡平分整排寬度，改橫向好閱讀 */
+#shop-packs.shop-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+/* 今日特惠單品：4 張卡片固定一排展開，不擠成直條 */
+#shop-singles.shop-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* 開卡包 3 選 1：固定三欄等寬 */
+#pack-choices.pack-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.shop-item {
+  padding: 14px 16px;
+  gap: 10px;
+}
+
+/* 手機橫向（較窄或較扁視窗）自動微調間距，維持橫向不擠壓 */
+@media (max-width: 860px), (max-height: 620px) {
+  .modal-wide {
+    max-width: 96vw;
+    padding: 12px 16px;
+  }
+
+  #shop-singles.shop-grid {
+    grid-template-columns: repeat(4, minmax(150px, 1fr));
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .shop-item {
+    padding: 10px 12px;
+    gap: 6px;
+  }
+}
