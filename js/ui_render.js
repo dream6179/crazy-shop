@@ -4,7 +4,7 @@ import {
   calcTragedyChance
 } from './state.js';
 import { calculateCheckout, getEffectiveCardPrice } from './engine_poster.js';
-import { calcInterest, getPackPrice } from './engine_market.js';
+import { calcInterest, getPackPrice, getPackDisplayMeta, ensurePeriodPacks } from './engine_market.js';
 
 const CAT_LABELS = {
   food: '食物',
@@ -201,9 +201,17 @@ function renderHand(state, cfg, uiState, handlers) {
 
 export function renderShopModal(state, db, handlers) {
   const cfg = db.config;
+  ensurePeriodPacks(state, db);
+
   document.getElementById('ui-shop-money').textContent = state.money;
   document.getElementById('ui-reroll-cost').textContent = state.shop.rerollCost;
   document.getElementById('ui-remove-cost').textContent = cfg.removeCardCost;
+
+  const stagesUntilPackRefresh = cfg.periodLength - ((state.stage - 1) % cfg.periodLength);
+  const packTitleEl = document.querySelector('#modal-shop .shop-section h3');
+  if (packTitleEl) {
+    packTitleEl.innerHTML = `🎁 週期批發卡包 <small>每 ${cfg.periodLength} 關刷新一次（剩 ${stagesUntilPackRefresh} 關補貨）</small>`;
+  }
 
   const hintEl = document.getElementById('ui-shop-news-hint');
   if (state.nextNews) {
@@ -212,31 +220,34 @@ export function renderShopModal(state, db, handlers) {
     hintEl.textContent = `目前檔期：【${state.currentNews.title}】`;
   }
 
-  // 1. 累進限量高級卡包
+  // 1. 四種週期卡包（貴/便宜 × 商品/海報）
   const packsEl = document.getElementById('shop-packs');
   packsEl.innerHTML = '';
-  ['product', 'poster'].forEach(type => {
-    const packCfg = cfg.packs[type];
-    const bought = state.shop.packBought[type] || 0;
-    const remain = packCfg.limitPerShop - bought;
-    const price = getPackPrice(type, state, cfg);
+  ['product_premium', 'product_cheap', 'poster_premium', 'poster_cheap'].forEach(packKey => {
+    const meta = getPackDisplayMeta(packKey, state, cfg);
+    const bought = state.packPeriod.bought[packKey] || 0;
+    const remain = meta.limitPerPeriod - bought;
+    const price = getPackPrice(packKey, state, cfg);
 
     const card = document.createElement('div');
-    card.className = 'shop-item';
+    card.className = `shop-item pack-tier-${meta.tier}`;
     card.innerHTML = `
       <div>
-        <div style="font-size:1.4rem;">${packCfg.icon}</div>
-        <strong style="font-size:0.95rem;">${packCfg.name}</strong>
-        <p style="font-size:0.78rem;color:#475569;margin-top:4px;">${packCfg.desc}</p>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+          <span style="font-size:1.3rem;">${meta.icon}</span>
+          <span class="pack-tag ${meta.tier === 'premium' ? 'tag-premium' : 'tag-cheap'}">${meta.tagText}</span>
+        </div>
+        <strong style="font-size:0.92rem;display:block;margin-top:4px;">${meta.displayName}</strong>
+        <p style="font-size:0.75rem;color:#475569;margin-top:3px;">${meta.desc}</p>
       </div>
       <div>
-        <div style="font-size:0.76rem;color:#64748b;margin-bottom:6px;">今晚剩餘：${remain} / ${packCfg.limitPerShop} 包</div>
-        <button class="btn-primary btn-block" ${remain <= 0 || state.money < price ? 'disabled' : ''}>
-          ${remain <= 0 ? '今晚已售罄' : `購買開包 ($${price})`}
+        <div style="font-size:0.74rem;color:#64748b;margin-bottom:5px;">本週期剩餘：${remain} / ${meta.limitPerPeriod} 包</div>
+        <button class="${meta.tier === 'premium' ? 'btn-primary' : 'btn-secondary'} btn-block" ${remain <= 0 || state.money < price ? 'disabled' : ''}>
+          ${remain <= 0 ? '本週期已售罄' : `購買開包 ($${price})`}
         </button>
       </div>
     `;
-    card.querySelector('button').onclick = () => handlers.onBuyPack(type);
+    card.querySelector('button').onclick = () => handlers.onBuyPack(packKey);
     packsEl.appendChild(card);
   });
 
@@ -269,9 +280,16 @@ export function renderShopModal(state, db, handlers) {
     state.shop.removeUsed || state.money < cfg.removeCardCost || state.masterDeck.length <= 5;
 }
 
-export function renderPackModal(packType, choices, cfg, onPick) {
-  document.getElementById('ui-pack-title').textContent = `✨ 開啟【${cfg.packs[packType].name}】`;
+export function renderPackModal(packMeta, choices, onPick) {
+  document.getElementById('ui-pack-title').textContent =
+    `✨ 開啟【${packMeta.displayName}】(${packMeta.tagText})`;
+  const descEl = document.querySelector('#modal-pack .modal-desc');
+  if (descEl) {
+    descEl.textContent = `請從以下 ${choices.length} 張卡片中挑選 1 張加入庫存：`;
+  }
+
   const box = document.getElementById('pack-choices');
+  box.style.gridTemplateColumns = `repeat(${Math.min(choices.length, 4)}, minmax(0, 1fr))`;
   box.innerHTML = '';
 
   choices.forEach((choice, idx) => {
@@ -280,9 +298,9 @@ export function renderPackModal(packType, choices, cfg, onPick) {
     card.className = 'shop-item';
     card.innerHTML = `
       <div>
-        <div style="font-size:1.8rem;text-align:center;">${it.icon}</div>
+        <div style="font-size:1.7rem;text-align:center;">${it.icon}</div>
         <div style="font-weight:800;text-align:center;margin:4px 0;">${it.name}</div>
-        <div style="font-size:0.78rem;color:#475569;text-align:center;">
+        <div style="font-size:0.76rem;color:#475569;text-align:center;">
           ${choice.kind === 'product' ? `基礎單價 $${it.basePrice}` : it.desc}
         </div>
         ${renderTraitBadges(it.traits)}
