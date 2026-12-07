@@ -18,6 +18,36 @@
     "desc": "複製並再次執行「右側相鄰」海報的效果（若對象也是複製海報則無效空白）。"
   },
   {
+    "id": "poster_one_strike",
+    "name": "一錘定音",
+    "icon": "🔨",
+    "shopPrice": 10,
+    "rarity": "epic",
+    "effectType": "lock_one_hand",
+    "discardBonus": 2,
+    "desc": "每關結帳次數鎖定為 1 次，並額外獲得 +2 次補貨（可同時觸發「第 1 刀」與「最後 1 刀」海報！）。"
+  },
+  {
+    "id": "poster_first_strike",
+    "name": "一鼓作氣",
+    "icon": "⚡",
+    "shopPrice": 9,
+    "rarity": "rare",
+    "effectType": "first_hand_burst",
+    "multMul": 2.5,
+    "desc": "每關第 1 次結帳總倍率 ×2.5；但第 2 次結帳得分強制歸 0！（配「一錘定音」可無視副作用）"
+  },
+  {
+    "id": "poster_final_checkout",
+    "name": "全場結算",
+    "icon": "🏁",
+    "shopPrice": 9,
+    "rarity": "rare",
+    "effectType": "last_hand_burst",
+    "multMul": 2.5,
+    "desc": "本關剩餘最後 1 次結帳機會時，總倍率 ×2.5！（配「一錘定音」開局直接觸發）"
+  },
+  {
     "id": "poster_drink_mult",
     "name": "第二件暢飲海報",
     "icon": "🧊",
@@ -105,5 +135,168 @@
     "targetCategory": "goods",
     "chipsMul": 2.5,
     "desc": "【雙面刃】結帳含商品類時消耗 $3，使該類商品基礎額 ×2.5（資金不足則不啟動）。"
+  },
+  {
+    "id": "poster_overdraft",
+    "name": "企業信用透支卡",
+    "icon": "💳",
+    "shopPrice": 6,
+    "rarity": "uncommon",
+    "effectType": "overdraft",
+    "debtLimit": 20,
+    "desc": "允許門市資金最多負債至 -$20（商店採購與燒錢詞條皆可透支）。"
+  },
+  {
+    "id": "poster_vip_bank",
+    "name": "銀行 VIP 存摺",
+    "icon": "🏦",
+    "shopPrice": 8,
+    "rarity": "rare",
+    "effectType": "interest_boost",
+    "interestMul": 2,
+    "desc": "過關時的營運準備金利息與上限全部翻倍（存滿 $25 領 $10）。"
+  },
+  {
+    "id": "poster_free_reroll",
+    "name": "批發商免運券",
+    "icon": "🚚",
+    "shopPrice": 6,
+    "rarity": "uncommon",
+    "effectType": "free_first_reroll",
+    "desc": "每晚打烊商店第 1 次刷新貨架免費（$0）。"
+  },
+  {
+    "id": "poster_tycoon",
+    "name": "黃金大金主",
+    "icon": "💰",
+    "shopPrice": 8,
+    "rarity": "rare",
+    "effectType": "money_to_mult",
+    "goldStep": 10,
+    "multPerStep": 0.5,
+    "desc": "身上每持有 $10 正數資金，結帳時促銷倍率 +0.5。"
+  },
+  {
+    "id": "poster_relief",
+    "name": "月光族救濟金",
+    "icon": "🪙",
+    "shopPrice": 6,
+    "rarity": "uncommon",
+    "effectType": "low_money_chips",
+    "maxMoney": 10,
+    "chipsPerCard": 40,
+    "desc": "結帳時身上資金低於 $10（含負債），每張打出的商品額外 +$40 商品額。"
+  },
+  {
+    "id": "poster_viral_trend",
+    "name": "網紅打卡熱潮",
+    "icon": "📱",
+    "shopPrice": 5,
+    "rarity": "common",
+    "effectType": "decay_mult",
+    "initialMult": 2.5,
+    "decayPerStage": 0.5,
+    "desc": "初期提供 +2.5 促銷倍率，但每過 1 關退燒 -0.5（降至 0 自動撕除）。"
+  },
+  {
+    "id": "poster_lucky_dice",
+    "name": "店長抽抽樂",
+    "icon": "🎲",
+    "shopPrice": 6,
+    "rarity": "uncommon",
+    "effectType": "random_mult",
+    "minMult": 0,
+    "maxMult": 3.0,
+    "desc": "每次刷條碼結帳時，隨機額外提供 +0.0 ～ +3.0 促銷倍率。"
+  },
+  {
+    "id": "poster_bailout",
+    "name": "總部緊急紓困金",
+    "icon": "🚑",
+    "shopPrice": 8,
+    "rarity": "rare",
+    "effectType": "bailout_save",
+    "minRatio": 0.25,
+    "desc": "班次結束未達標時，只要已達目標業績 25% 以上就強制過關，並銷毀此海報。"
+  },
+  {
+    "id": "poster_zero_waste",
+    "name": "零報廢模範店",
+    "icon": "♻️",
+    "shopPrice": 6,
+    "rarity": "uncommon",
+    "effectType": "zero_discard_bonus",
+    "goldPerDiscard": 2,
+    "desc": "過關時若本關完全沒使用過「退貨補貨」，每剩 1 次補貨額外領 +$2。"
+  },
+  {
+    "id": "poster_warehouse_exp",
+    "name": "倉庫擴建許可",
+    "icon": "🏗️",
+    "shopPrice": 7,
+    "rarity": "uncommon",
+    "effectType": "scale_on_card_add",
+    "multPerCard": 0.15,
+    "desc": "牌庫每新進貨 1 張商品卡，此海報永久 +0.15 促銷倍率。"
+  },
+  {
+    "id": "poster_promo_wall",
+    "name": "促銷集點牆",
+    "icon": "🎯",
+    "shopPrice": 6,
+    "rarity": "common",
+    "effectType": "scale_on_promo_use",
+    "chipsPerPromo": 20,
+    "desc": "每使用 1 張禮券或贈品，此海報永久 +$20 商品額。"
+  },
+  {
+    "id": "poster_hostile_merger",
+    "name": "惡意併購公告",
+    "icon": "🦈",
+    "shopPrice": 9,
+    "rarity": "epic",
+    "effectType": "eat_right_poster",
+    "multPerDollar": 0.15,
+    "desc": "每關開門營業時吞噬右側相鄰海報，依其售價永久轉化倍率（每 $1 換 +0.15 倍；放最右可停火）。"
+  },
+  {
+    "id": "poster_shop_vip",
+    "name": "批發商貴賓證",
+    "icon": "🏷️",
+    "shopPrice": 8,
+    "rarity": "rare",
+    "effectType": "shop_discount",
+    "discountRate": 0.2,
+    "desc": "【營運執照】打烊商店內所有單品、海報與卡包價格永久 -20%。"
+  },
+  {
+    "id": "poster_shelf_license",
+    "name": "貨架擴充執照",
+    "icon": "📐",
+    "shopPrice": 8,
+    "rarity": "rare",
+    "effectType": "hand_size_bonus",
+    "value": 1,
+    "desc": "【營運執照】每回合貨架手牌上限永久 +1。"
+  },
+  {
+    "id": "poster_stock_helper",
+    "name": "理貨小幫手",
+    "icon": "🧤",
+    "shopPrice": 6,
+    "rarity": "uncommon",
+    "effectType": "discard_bonus",
+    "value": 1,
+    "desc": "【營運執照】每班次「退貨補貨」次數永久 +1。"
+  },
+  {
+    "id": "poster_gold_display",
+    "name": "黃金陳列專櫃",
+    "icon": "✨",
+    "shopPrice": 8,
+    "rarity": "rare",
+    "effectType": "shop_extra_slot",
+    "value": 1,
+    "desc": "【營運執照】打烊商店「今日批發特惠」永久增加 1 個上架欄位。"
   }
 ]
