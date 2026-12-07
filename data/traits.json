@@ -25,7 +25,8 @@
       "style": "normal",
       "effect": "add_mult",
       "value": 0.5,
-      "desc": "參與結帳時，額外提供 +0.5 促銷倍率。"
+      "highRarityOnly": true,
+      "desc": "【高級卡限定】參與結帳時，額外提供 +0.5 促銷倍率。"
     },
     {
       "id": "trait_anti_risk",
@@ -52,7 +53,8 @@
       "effect": "burn_mult_mul",
       "goldCost": 3,
       "value": 1.6,
-      "desc": "【雙面刃】結帳時消耗 $3，本筆總倍率直接 ×1.6（沒錢不啟動）。"
+      "highRarityOnly": true,
+      "desc": "【高級卡雙面刃】結帳時消耗 $3，本筆總倍率直接 ×1.6（沒錢不啟動）。"
     }
   ],
   "posterTraits": [
