@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>瘋狂商店 // POS-X</title>
+  <meta name="theme-color" content="#f97316" />
+  <meta name="description" content="明亮系收銀結帳 Roguelike，排陣型、看經濟新聞、把倍率刷到爆炸！" />
+
+  <!-- PWA 設定 -->
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+
+  <!-- 模組化樣式表（明亮風） -->
+  <link rel="stylesheet" href="./css/theme.css" />
+  <link rel="stylesheet" href="./css/layout.css" />
+  <link rel="stylesheet" href="./css/boss-mode.css" />
+</head>
+<body>
+
+  <!-- ================= 主遊戲介面 ================= -->
+  <div id="app" class="app-shell">
+
+    <!-- 頂部狀態列 -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-badge">POS-X</span>
+        <h1 class="brand-title">瘋狂商店</h1>
+      </div>
+
+      <div class="status-pills">
+        <div class="pill pill-stage" title="每 3 關更換一次市場檔期">
+          <span>第 <strong id="ui-stage">1</strong> 關</span>
+          <span class="divider">|</span>
+          <span id="ui-period-countdown">檔期剩 3 關</span>
+        </div>
+
+        <div class="pill pill-money" title="每存 $5 過關可領 $1 利息（上限 $5）">
+          <span>💰 $<strong id="ui-money">10</strong></span>
+          <span class="interest-tag" id="ui-interest-preview">(+$2息)</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btn-sound" class="icon-btn" title="開關音效">🔊</button>
+        <button id="btn-rules" class="icon-btn" title="牌型與規則說明">❓</button>
+        <button id="btn-boss-key" class="boss-btn" title="快捷鍵 Esc 一鍵偽裝">📊 報表 (Esc)</button>
+      </div>
+    </header>
+
+    <!-- 經濟新聞快報條（顯示當前生效的紅利/悲劇） -->
+    <section class="news-bar" id="ui-news-bar" data-type="neutral">
+      <span class="news-badge" id="ui-news-badge">📰 市場快報</span>
+      <p class="news-text" id="ui-news-text">試營運期間風平浪靜，安心衝刺第一筆業績吧！</p>
+      <span class="risk-meter" id="ui-risk-meter" title="購買公關保險海報可降低下期悲劇機率">悲劇率 70%</span>
+    </section>
+
+    <!-- 中央主工作區 -->
+    <main class="workspace">
+
+      <!-- 上排：海報牆（支援左右換位、左右複製、免佔格） + 促銷消耗品槽 -->
+      <section class="top-decks">
+        <div class="panel poster-panel">
+          <div class="panel-header">
+            <h2>📌 店內海報牆 <small id="ui-poster-count">0 / 5</small></h2>
+            <span class="panel-hint">左右調整順序可觸發「複製海報」連攜</span>
+          </div>
+          <div id="poster-wall" class="poster-wall">
+            <!-- 由 ui_render.js 動態渲染 -->
+          </div>
+        </div>
+
+        <div class="panel promo-panel">
+          <div class="panel-header">
+            <h2>🎟️ 促銷卡槽 <small id="ui-promo-count">0 / 3</small></h2>
+            <span class="panel-hint">禮券永久漲價 / 贈品當輪爆發</span>
+          </div>
+          <div id="promo-slots" class="promo-slots">
+            <!-- 禮券與贈品放這裡，不佔抽牌名額 -->
+          </div>
+        </div>
+      </section>
+
+      <!-- 中排：收銀機計分板 -->
+      <section class="panel register-panel">
+        <div class="target-row">
+          <div class="target-info">
+            <span>本班次營業額目標：</span>
+            <strong id="ui-current-score">$0</strong> / <strong id="ui-target-score">$300</strong>
+          </div>
+          <div class="counters">
+            <span class="counter-chip checkout-chip">🧾 結帳次數：<strong id="ui-hands-left">4</strong></span>
+            <span class="counter-chip restock-chip">🔄 補貨次數：<strong id="ui-discards-left">3</strong></span>
+          </div>
+        </div>
+
+        <div class="progress-track">
+          <div id="ui-score-bar" class="progress-fill" style="width: 0%;"></div>
+        </div>
+
+        <div class="calc-display">
+          <div class="combo-box">
+            <span class="combo-label">目前結帳組合</span>
+            <strong id="ui-combo-name" class="combo-name">請挑選商品刷條碼</strong>
+          </div>
+
+          <div class="formula-box">
+            <div class="formula-chips">
+              <span class="formula-unit">商品額</span>
+              <strong id="ui-calc-chips">$0</strong>
+            </div>
+            <span class="formula-x">×</span>
+            <div class="formula-mult">
+              <span class="formula-unit">促銷倍率</span>
+              <strong id="ui-calc-mult">1.0</strong>
+            </div>
+          </div>
+
+          <!-- 燒錢雙面刃詞條即時扣款預告 -->
+          <div id="ui-cost-warning" class="cost-warning hidden">
+            💸 本次結帳預計消耗：<strong>-$<span id="ui-est-cost">0</span></strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- 下排：貨架手牌區與操作列 -->
+      <section class="panel shelf-panel">
+        <div class="shelf-toolbar">
+          <div class="shelf-title">
+            <h2>🛒 貨架手牌 <small id="ui-selected-count">已選 0 / 5</small></h2>
+            <div class="sort-group">
+              <button id="btn-sort-cat" class="btn-ghost">依分類排序</button>
+              <button id="btn-sort-price" class="btn-ghost">依單價排序</button>
+            </div>
+          </div>
+          <button id="btn-view-deck" class="btn-outline">
+            📦 倉庫庫存 (<span id="ui-deck-count">18</span>)
+          </button>
+        </div>
+
+        <div id="hand-container" class="hand-container">
+          <!-- 商品卡由 ui_render.js 動態渲染 -->
+        </div>
+
+        <div class="action-bar">
+          <button id="btn-checkout" class="btn-primary btn-lg" disabled>
+            ✅ 刷條碼結帳
+          </button>
+          <button id="btn-restock" class="btn-secondary btn-lg" disabled>
+            🔄 退貨補貨
+          </button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ================= 彈窗區（結算 / 商店 / 開卡包 / 倉庫） ================= -->
+
+  <!-- 1. 過關結算與下期經濟新聞預告 -->
+  <div id="modal-round-clear" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2>🎉 營業達標！下班結算</h2>
+      <div id="ui-salary-breakdown" class="salary-list">
+        <!-- 底薪 + 剩餘結帳獎金 + 營運準備金利息 -->
+      </div>
+      <div class="forecast-box">
+        <div class="forecast-title">📺 財經新聞搶先預告</div>
+        <p id="ui-next-news-preview">下一檔期市場動態分析中...</p>
+      </div>
+      <button id="btn-enter-shop" class="btn-primary btn-block">前往打烊批發商店 ➔</button>
+    </div>
+  </div>
+
+  <!-- 2. 打烊批發商店 -->
+  <div id="modal-shop" class="modal-backdrop hidden">
+    <div class="modal-card modal-wide">
+      <div class="shop-header">
+        <div>
+          <h2>🏪 打烊批發商店</h2>
+          <p class="shop-sub" id="ui-shop-news-hint">下期風向預告顯示於此</p>
+        </div>
+        <div class="shop-wallet">
+          目前資金：<strong>$<span id="ui-shop-money">0</span></strong>
+        </div>
+      </div>
+
+      <!-- 累進限量高級卡包區 -->
+      <section class="shop-section">
+        <h3>🎁 高級批發卡包 <small>每晚各限購 3 包，越買越貴（內含隨機詞條）</small></h3>
+        <div id="shop-packs" class="shop-grid"></div>
+      </section>
+
+      <!-- 單品、海報與促銷貨架 -->
+      <section class="shop-section">
+        <div class="shop-section-head">
+          <h3>🛍️ 今日批發特惠</h3>
+          <button id="btn-shop-reroll" class="btn-outline">🎲 刷新貨架 ($<span id="ui-reroll-cost">3</span>)</button>
+        </div>
+        <div id="shop-singles" class="shop-grid"></div>
+      </section>
+
+      <div class="shop-footer">
+        <button id="btn-remove-card" class="btn-danger-outline">🗑️ 銷毀滯銷商品 ($<span id="ui-remove-cost">4</span>)</button>
+        <button id="btn-next-stage" class="btn-primary btn-lg">開門迎接下一班次 ➔</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3. 開卡包 3 選 1 視窗 -->
+  <div id="modal-pack" class="modal-backdrop hidden">
+    <div class="modal-card modal-wide">
+      <h2 id="ui-pack-title">✨ 開啟高級卡包</h2>
+      <p class="modal-desc">請從以下 3 張隨機附帶詞條的卡片中挑選 1 張加入庫存：</p>
+      <div id="pack-choices" class="pack-grid"></div>
+      <button id="btn-pack-skip" class="btn-ghost">放棄領取（直接關閉）</button>
+    </div>
+  </div>
+
+  <!-- 4. 倉庫牌庫檢視 -->
+  <div id="modal-deck" class="modal-backdrop hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-header-row">
+        <h2>📦 門市總庫存</h2>
+        <span class="wildcard-badge">🃏 萬能卡持有：<strong id="ui-wildcard-count">0</strong> / 2</span>
+      </div>
+      <div id="deck-list" class="deck-grid"></div>
+      <button id="btn-close-deck" class="btn-secondary btn-block">關閉庫存視窗</button>
+    </div>
+  </div>
+
+  <!-- 5. 結算失敗 / 重開 -->
+  <div id="modal-gameover" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2>📉 門市業績未達標</h2>
+      <p id="ui-gameover-summary">本次撐到了第 1 關。</p>
+      <button id="btn-restart" class="btn-primary btn-block">重新開張營業</button>
+    </div>
+  </div>
+
+  <!-- ================= 老闆鍵偽裝層（明亮系 ERP 盤點報表） ================= -->
+  <div id="boss-mode-overlay" class="boss-overlay hidden">
+    <div class="erp-window">
+      <div class="erp-header">
+        <span>門市每日庫存與營收稽核報表 - v4.2.1 (唯讀模式)</span>
+        <button id="btn-exit-boss" class="erp-close">按 Esc 返回系統</button>
+      </div>
+      <table class="erp-table">
+        <thead>
+          <tr>
+            <th>料號代碼</th>
+            <th>品項分類</th>
+            <th>帳面庫存</th>
+            <th>盤點差異</th>
+            <th>核對狀態</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>SKU-1042</td><td>常溫飲品類</td><td>128</td><td>0</td><td>已覆核</td></tr>
+          <tr><td>SKU-2088</td><td>鮮食熟食類</td><td>45</td><td>-1</td><td>待主管簽核</td></tr>
+          <tr><td>SKU-3190</td><td>日用百貨類</td><td>64</td><td>0</td><td>已覆核</td></tr>
+          <tr><td>SKU-4005</td><td>檔期促銷贈品</td><td>30</td><td>0</td><td>已覆核</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 模組化主程式進入點 -->
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
