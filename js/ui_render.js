@@ -4,7 +4,8 @@ import {
   calcTragedyChance,
   getMinMoney,
   canAfford,
-  getShopDiscountRate
+  getShopDiscountRate,
+  isPosterActive
 } from './state.js';
 import { calculateCheckout, getEffectiveCardPrice } from './engine_poster.js';
 import {
@@ -57,7 +58,7 @@ export function showToast(message, type = 'info') {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     el.style.opacity = '0';
-  }, 2600);
+  }, 2800);
 }
 
 function renderTraitBadges(traits = []) {
@@ -87,13 +88,80 @@ function getPosterRuntimeBadge(p) {
   return '';
 }
 
+// 動態建立／更新「第 3 關 Boss 考核條」（不需改動 index.html）
+function renderBossBanner(state, cfg) {
+  const newsBar = document.getElementById('ui-news-bar');
+  if (!newsBar) return;
+
+  let banner = document.getElementById('ui-boss-bar');
+  if (!banner) {
+    banner = document.createElement('section');
+    banner.id = 'ui-boss-bar';
+    Object.assign(banner.style, {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: '8px',
+      padding: '5px 12px',
+      borderRadius: '10px',
+      fontSize: '0.8rem',
+      fontWeight: '700',
+      flexShrink: '0'
+    });
+    newsBar.insertAdjacentElement('afterend', banner);
+  }
+
+  const activeBoss = state.activeBossRule;
+  const previewBoss = state.periodBossRule;
+
+  if (activeBoss) {
+    banner.style.display = 'flex';
+    banner.style.background = '#fef2f2';
+    banner.style.border = '1.5px solid #ef4444';
+    banner.style.color = '#991b1b';
+
+    const extraDom =
+      activeBoss.effect === 'dominant_category_debuff' && state.dominantCategory
+        ? `（目前受影響分類：${CAT_LABELS[state.dominantCategory] || state.dominantCategory}）`
+        : '';
+
+    banner.innerHTML = `
+      <span style="background:#dc2626;color:#fff;padding:2px 8px;border-radius:6px;white-space:nowrap;">
+        🚨 Boss 考核生效中
+      </span>
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${activeBoss.desc}${extraDom}">
+        ${activeBoss.icon}【${activeBoss.name}】${activeBoss.desc}${extraDom}
+      </span>
+    `;
+  } else if (previewBoss) {
+    const bossStageNum = Math.ceil(state.stage / cfg.periodLength) * cfg.periodLength;
+    banner.style.display = 'flex';
+    banner.style.background = '#f8fafc';
+    banner.style.border = '1px dashed #94a3b8';
+    banner.style.color = '#475569';
+    banner.innerHTML = `
+      <span style="background:#475569;color:#fff;padding:2px 8px;border-radius:6px;white-space:nowrap;">
+        👑 第 ${bossStageNum} 關 Boss 預告
+      </span>
+      <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${previewBoss.desc}">
+        ${previewBoss.icon}【${previewBoss.name}】${previewBoss.desc}
+      </span>
+    `;
+  } else {
+    banner.style.display = 'none';
+  }
+}
+
 export function renderAll(state, db, uiState, handlers) {
   const cfg = db.config;
 
   // 1. 頂部狀態列
-  document.getElementById('ui-stage').textContent = state.stage;
+  const isBossStage = !!state.activeBossRule;
+  document.getElementById('ui-stage').textContent = isBossStage ? `${state.stage} (BOSS)` : state.stage;
   const remainInPeriod = cfg.periodLength - ((state.stage - 1) % cfg.periodLength);
-  document.getElementById('ui-period-countdown').textContent = `檔期剩 ${remainInPeriod} 關`;
+  document.getElementById('ui-period-countdown').textContent = isBossStage
+    ? '🔥 週期考核關'
+    : `檔期剩 ${remainInPeriod} 關`;
 
   const moneyEl = document.getElementById('ui-money');
   moneyEl.textContent = state.money;
@@ -104,7 +172,7 @@ export function renderAll(state, db, uiState, handlers) {
   const debtHint = minMoney < 0 ? `・透支${minMoney}` : '';
   document.getElementById('ui-interest-preview').textContent = `(+$${estInterest}息${debtHint})`;
 
-  // 2. 經濟新聞條
+  // 2. 經濟新聞條 ＋ Boss 考核條
   const newsBar = document.getElementById('ui-news-bar');
   const news = state.currentNews;
   newsBar.dataset.type = news.type || 'neutral';
@@ -113,6 +181,8 @@ export function renderAll(state, db, uiState, handlers) {
   document.getElementById('ui-news-text').textContent = `【${news.title}】${news.desc}`;
   const riskPct = Math.round(calcTragedyChance(state, cfg) * 100);
   document.getElementById('ui-risk-meter').textContent = `下期悲劇率 ${riskPct}%`;
+
+  renderBossBanner(state, cfg);
 
   // 3. 海報牆
   renderPosters(state, cfg, handlers);
@@ -143,14 +213,28 @@ function renderPosters(state, cfg, handlers) {
   state.posters.forEach((p, idx) => {
     const isFree = p.traits?.some(t => t.effect === 'free_slot');
     const isCopy = p.effectType === 'copy_left' || p.effectType === 'copy_right';
+    const isSealed = !isPosterActive(p, state);
     const sellPrice = Math.max(2, Math.floor((p.shopPrice || 6) / 2));
 
     const el = document.createElement('div');
     el.className = `poster-card ${isFree ? 'is-free-slot' : ''} ${isCopy ? 'is-copy' : ''}`;
-    el.title = p.desc;
+    el.title = isSealed ? `【本關被 Boss 封印失效】${p.desc}` : p.desc;
+
+    if (isSealed) {
+      el.style.opacity = '0.58';
+      el.style.filter = 'grayscale(0.75)';
+      el.style.borderColor = '#dc2626';
+      el.style.background = '#fef2f2';
+    }
+
+    const sealedTag = isSealed
+      ? `<div style="font-size:0.7rem;font-weight:800;color:#dc2626;background:#fee2e2;padding:2px 5px;border-radius:4px;margin-top:3px;text-align:center;">🔒 抽查封印失效</div>`
+      : '';
+
     el.innerHTML = `
       <div>
         <div style="font-weight:800;font-size:0.84rem;">${p.icon} ${p.name}</div>
+        ${sealedTag}
         <div style="font-size:0.71rem;color:#475569;margin-top:2px;">${p.desc}</div>
         ${getPosterRuntimeBadge(p)}
         ${renderTraitBadges(p.traits)}
@@ -222,7 +306,8 @@ function renderRegister(state, cfg) {
   const warnBox = document.getElementById('ui-cost-warning');
   const warnings = [];
   if (preview.goldSpent > 0) warnings.push(`💸 預計消耗 -$${preview.goldSpent}`);
-  if (preview.forceZeroScore) warnings.push(`⚠️ 【一鼓作氣】第 2 刀副作用：本筆得分強制歸 0！`);
+  if (preview.forceZeroScore) warnings.push(`⚠️ 【一鼓作氣】第 2 刀副作用：本筆得分歸 0！`);
+  if (preview.bossPenaltyNote) warnings.push(preview.bossPenaltyNote);
 
   if (warnings.length > 0) {
     warnBox.classList.remove('hidden');
@@ -233,8 +318,17 @@ function renderRegister(state, cfg) {
 
   document.getElementById('btn-checkout').disabled =
     selectedCards.length === 0 || state.handsLeft <= 0 || state.phase !== 'playing';
-  document.getElementById('btn-restock').disabled =
-    selectedCards.length === 0 || state.discardsLeft <= 0 || state.phase !== 'playing';
+
+  // 補貨按鈕：若遇到「過路進貨收費」Boss 則顯示扣款並檢核餘額
+  const restockBtn = document.getElementById('btn-restock');
+  const restockCost =
+    state.activeBossRule?.effect === 'restock_cost' ? (state.activeBossRule.value || 3) : 0;
+  restockBtn.textContent = restockCost > 0 ? `🔄 退貨補貨 (-$${restockCost})` : '🔄 退貨補貨';
+  restockBtn.disabled =
+    selectedCards.length === 0 ||
+    state.discardsLeft <= 0 ||
+    state.phase !== 'playing' ||
+    (restockCost > 0 && !canAfford(state, restockCost));
 }
 
 function renderHand(state, cfg, uiState, handlers) {
@@ -247,7 +341,7 @@ function renderHand(state, cfg, uiState, handlers) {
   container.innerHTML = '';
   state.hand.forEach(card => {
     const isSelected = state.selectedUids.includes(card.uid);
-    const effPrice = getEffectiveCardPrice(card, state.currentNews);
+    const effPrice = getEffectiveCardPrice(card, state.currentNews, state);
     const rawPrice = card.basePrice + (card.bonusPrice || 0);
     const priceDiffText =
       effPrice !== rawPrice ? ` <small style="color:#64748b;text-decoration:line-through;">$${rawPrice}</small>` : '';
@@ -258,10 +352,14 @@ function renderHand(state, cfg, uiState, handlers) {
       el.style.outline = '2px dashed #f97316';
     }
 
+    const recycledTag = card.recycledThisStage
+      ? `<span title="本關已觸發過回收" style="font-size:0.68rem;opacity:0.6;">♻️已用</span>`
+      : '';
+
     el.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;">
         <span class="card-cat-tag">${CAT_LABELS[card.category] || card.category}</span>
-        ${card.attachedGift ? `<span title="已貼附贈品：${card.attachedGift.name}">${card.attachedGift.icon}</span>` : ''}
+        <span>${recycledTag}${card.attachedGift ? `<span title="已貼附贈品：${card.attachedGift.name}">${card.attachedGift.icon}</span>` : ''}</span>
       </div>
       <div class="card-icon">${card.icon}</div>
       <div class="card-name">${card.name}</div>
@@ -297,7 +395,10 @@ export function renderShopModal(state, db, handlers) {
   }
 
   const hintEl = document.getElementById('ui-shop-news-hint');
-  if (state.nextNews) {
+  const nextIsBoss = (state.stage + 1) % cfg.periodLength === 0;
+  if (nextIsBoss && state.periodBossRule) {
+    hintEl.textContent = `🚨 下一關是週期 Boss 考核：【${state.periodBossRule.name}】${state.periodBossRule.desc}`;
+  } else if (state.nextNews) {
     hintEl.textContent = `📺 下期預告：【${state.nextNews.title}】${state.nextNews.desc}`;
   } else {
     hintEl.textContent = `目前檔期：【${state.currentNews.title}】`;
