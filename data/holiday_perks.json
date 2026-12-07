@@ -1,0 +1,97 @@
+[
+  {
+    "id": "perk_half_price",
+    "category": "shop",
+    "name": "跳樓大拍賣",
+    "icon": "🏷️",
+    "effect": "half_price",
+    "desc": "【商店兌現】下一家打烊商店的所有單品、海報與卡包全面半價（50% OFF）！"
+  },
+  {
+    "id": "perk_free_reroll",
+    "category": "shop",
+    "name": "免運刷新券",
+    "icon": "🚚",
+    "effect": "free_reroll",
+    "value": 2,
+    "desc": "【商店兌現】下一家打烊商店獲得 2 次免費刷新貨架機會（$0）。"
+  },
+  {
+    "id": "perk_free_slot_poster",
+    "category": "shop",
+    "name": "天降免佔海報",
+    "icon": "📌",
+    "effect": "free_slot_poster",
+    "desc": "【商店兌現】進入下一家商店時，免費空降 1 張必帶「📌免佔格」詞條的隨機海報！"
+  },
+  {
+    "id": "perk_trait_product",
+    "category": "shop",
+    "name": "天降詞條高檔貨",
+    "icon": "🌈",
+    "effect": "trait_product",
+    "desc": "【商店兌現】進入下一家商店時，免費送 1 張必帶隨機詞條的高級商品進倉庫！"
+  },
+  {
+    "id": "perk_free_remove",
+    "category": "shop",
+    "name": "免費報廢清倉",
+    "icon": "🗑️",
+    "effect": "free_remove",
+    "desc": "【商店兌現】下一家打烊商店「銷毀滯銷商品」免費（$0，並可疊加次數）。"
+  },
+  {
+    "id": "perk_reroll_boss",
+    "category": "instant",
+    "name": "公關危機洗白",
+    "icon": "🧼",
+    "effect": "reroll_boss",
+    "desc": "【立即生效】立刻重新隨機抽取本週期第 3 關的 Boss 考核限制（看到致命限制直接洗掉！）。"
+  },
+  {
+    "id": "perk_leverage_cash",
+    "category": "instant",
+    "name": "現金槓桿融資",
+    "icon": "💵",
+    "effect": "leverage_cash",
+    "minGain": 8,
+    "maxGain": 35,
+    "desc": "【立即生效】立刻獲得與目前正數資金等量的現金（保底 +$8，單次上限 +$35）。"
+  },
+  {
+    "id": "perk_boss_bounty",
+    "category": "instant",
+    "name": "結算年終獎",
+    "icon": "🏆",
+    "effect": "boss_bounty",
+    "value": 25,
+    "desc": "【週期懸賞】只要成功打贏本週期第 3 關 Boss，過關時額外領取 +$25 超額獎金！"
+  },
+  {
+    "id": "perk_extra_hand",
+    "category": "instant",
+    "name": "加班衝刺券",
+    "icon": "⚡",
+    "effect": "extra_hand",
+    "value": 1,
+    "desc": "【下班次生效】下一關結帳次數 +1（若裝備「一錘定音」則自動轉為補貨次數 +3，不破陣型）。"
+  },
+  {
+    "id": "perk_extra_hand_size",
+    "category": "instant",
+    "name": "臨時大貨架",
+    "icon": "📦",
+    "effect": "extra_hand_size",
+    "value": 2,
+    "desc": "【下班次生效】下一關貨架手牌上限 +2，大幅降低卡手風險！"
+  },
+  {
+    "id": "perk_double_next",
+    "category": "instant",
+    "name": "福利加倍券",
+    "icon": "✨",
+    "effect": "double_next_perk",
+    "firstStageOnly": true,
+    "desc": "【連休專武】讓本週期下一個領取的公休福利效果直接翻倍（觸發 2 次）！"
+  }
+]
