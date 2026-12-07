@@ -1,0 +1,89 @@
+[
+  {
+    "id": "news_opening",
+    "type": "neutral",
+    "minStage": 1,
+    "maxStage": 3,
+    "title": "新店試營運蜜月期",
+    "desc": "剛開幕風平浪靜，安心累積資金與海報陣型，第 4 關起商戰正式開打！",
+    "effect": "none"
+  },
+  {
+    "id": "news_good_food",
+    "type": "good",
+    "minStage": 4,
+    "title": "美食部落客打卡爆紅",
+    "desc": "未來 3 關所有「食物」類商品基礎單價 ×1.8！",
+    "effect": "category_price_mul",
+    "targetCategory": "food",
+    "value": 1.8
+  },
+  {
+    "id": "news_good_drink",
+    "type": "good",
+    "minStage": 4,
+    "title": "極端高溫酷暑特報",
+    "desc": "未來 3 關所有「飲品」類商品基礎單價 ×1.8！",
+    "effect": "category_price_mul",
+    "targetCategory": "drink",
+    "value": 1.8
+  },
+  {
+    "id": "news_good_combo",
+    "type": "good",
+    "minStage": 4,
+    "title": "聯名套餐排隊熱潮",
+    "desc": "未來 3 關打出「超值套餐」或「活動限定特餐」時，最終倍率額外 ×1.5！",
+    "effect": "combo_mult_mul",
+    "targetCombos": ["value_meal", "event_meal"],
+    "value": 1.5
+  },
+  {
+    "id": "news_bad_price_war",
+    "type": "bad",
+    "minStage": 4,
+    "title": "隔壁新開賣場惡性削價競爭",
+    "desc": "未來 3 關每件商品結帳基礎單價 -$10（最低降至 $0，抗風險詞條免疫）。",
+    "effect": "all_price_flat",
+    "value": -10
+  },
+  {
+    "id": "news_bad_food_slump",
+    "type": "bad",
+    "minStage": 4,
+    "title": "食安稽查風波波及熟食區",
+    "desc": "未來 3 關所有「食物」類商品收益 -20%（抗風險詞條免疫）。",
+    "effect": "category_price_mul",
+    "targetCategory": "food",
+    "value": 0.8
+  },
+  {
+    "id": "news_bad_drink_slump",
+    "type": "bad",
+    "minStage": 4,
+    "title": "冷氣團來襲手搖買氣急凍",
+    "desc": "未來 3 關所有「飲品」類商品收益 -20%（抗風險詞條免疫）。",
+    "effect": "category_price_mul",
+    "targetCategory": "drink",
+    "value": 0.8
+  },
+  {
+    "id": "news_bad_goods_slump",
+    "type": "bad",
+    "minStage": 4,
+    "title": "電商免運大戰搶走百貨客源",
+    "desc": "未來 3 關所有「商品」類收益 -20%（抗風險詞條免疫）。",
+    "effect": "category_price_mul",
+    "targetCategory": "goods",
+    "value": 0.8
+  },
+  {
+    "id": "news_bad_supply_tax",
+    "type": "bad",
+    "minStage": 4,
+    "title": "物流運費全面調漲",
+    "desc": "未來 3 關所有結帳最終總金額 -15%（請靠海報陣型硬扛過去！）。",
+    "effect": "final_score_mul",
+    "value": 0.85
+  }
+]
