@@ -23,9 +23,9 @@
     <div class="home-card">
       <div class="home-hero">
         <div class="home-logo">🧾</div>
-        <span class="brand-badge">POS-X // VER 1.0</span>
+        <span class="brand-badge">POS-X // VER 3.0</span>
         <h1 class="home-title">瘋狂商店</h1>
-        <p class="home-subtitle">刷爆條碼・海報連攜・看經濟新聞避險</p>
+        <p class="home-subtitle">刷爆條碼・海報連攜・公休博弈</p>
       </div>
 
       <nav class="home-menu">
@@ -54,7 +54,7 @@
     </div>
   </div>
 
-  <!-- ================= 主遊戲介面（預設隱藏，進入遊戲後顯示） ================= -->
+  <!-- ================= 主遊戲介面（電腦與手機橫向統一結構） ================= -->
   <div id="app" class="app-shell hidden">
 
     <!-- 頂部狀態列 -->
@@ -71,70 +71,73 @@
           <span id="ui-period-countdown">檔期剩 3 關</span>
         </div>
 
-        <div class="pill pill-money" title="每存 $5 過關可領 $1 利息（上限 $5）">
+        <div class="pill pill-money" title="每存 $5 過關可領 $1 利息">
           <span>💰 $<strong id="ui-money">10</strong></span>
           <span class="interest-tag" id="ui-interest-preview">(+$2息)</span>
         </div>
       </div>
 
       <div class="topbar-actions">
-        <button id="btn-back-home" class="icon-btn" title="返回首頁（進度自動存檔）">🏠</button>
+        <button id="btn-back-home" class="icon-btn" title="返回首頁（自動存檔）">🏠</button>
         <button id="btn-sound" class="icon-btn" title="開關音效">🔊</button>
         <button id="btn-rules" class="icon-btn" title="新手教學與牌型表">❓</button>
         <button id="btn-game-settings" class="icon-btn" title="系統設定">⚙️</button>
-        <button id="btn-boss-key" class="boss-btn" title="快捷鍵 Esc 一鍵偽裝">📊 報表 (Esc)</button>
+        <button id="btn-boss-key" class="boss-btn" title="快捷鍵 Esc 一鍵偽裝">📊 報表</button>
       </div>
     </header>
 
-    <!-- 經濟新聞快報條 -->
-    <section class="news-bar" id="ui-news-bar" data-type="neutral">
-      <span class="news-badge" id="ui-news-badge">📰 市場快報</span>
-      <p class="news-text" id="ui-news-text">試營運期間風平浪靜，安心衝刺第一筆業績吧！</p>
-      <span class="risk-meter" id="ui-risk-meter" title="購買公關保險海報可降低下期悲劇機率">悲劇率 70%</span>
-    </section>
-
-    <!-- 中央主工作區 -->
+    <!-- 中央主工作區：上排圖示卡槽 ／ 中排三方塊收銀台 ／ 下排貨架手牌 -->
     <main class="workspace">
 
-      <!-- 上排：海報牆 + 促銷卡槽 -->
+      <!-- 上排：海報牆（拖曳換位＋點擊看說明） + 促銷卡槽（點擊看說明使用） -->
       <section class="top-decks">
         <div class="panel poster-panel">
           <div class="panel-header">
-            <h2>📌 店內海報牆 <small id="ui-poster-count">0 / 5</small></h2>
-            <span class="panel-hint">左右調整順序可觸發「複製海報」連攜</span>
+            <h2>📌 海報牆 <small id="ui-poster-count">0 / 5</small></h2>
+            <span class="panel-hint">拖曳換位・點擊看詳情</span>
           </div>
-          <div id="poster-wall" class="poster-wall"></div>
+          <div id="poster-wall" class="icon-slot-row"></div>
         </div>
 
         <div class="panel promo-panel">
           <div class="panel-header">
-            <h2>🎟️ 促銷卡槽 <small id="ui-promo-count">0 / 3</small></h2>
-            <span class="panel-hint">禮券永久漲價 / 贈品當輪爆發</span>
+            <h2>🎟️ 促銷槽 <small id="ui-promo-count">0 / 3</small></h2>
+            <span class="panel-hint">點擊查看並使用</span>
           </div>
-          <div id="promo-slots" class="promo-slots"></div>
+          <div id="promo-slots" class="icon-slot-row"></div>
         </div>
       </section>
 
-      <!-- 中排：收銀機計分板 -->
-      <section class="panel register-panel">
-        <div class="target-row">
-          <div class="target-info">
-            <span>本班次營業額目標：</span>
-            <strong id="ui-current-score">$0</strong> / <strong id="ui-target-score">$300</strong>
+      <!-- 中排：三等分收銀核心（左：營業額&情報鈕｜中：金額×倍率｜右：結帳&換貨鈕） -->
+      <section class="register-grid">
+        <!-- 左方塊：營業額目標 ＋ 市場快報／Boss 預告小按鈕 -->
+        <div class="panel reg-box reg-target">
+          <div class="reg-target-top">
+            <span class="reg-label">營業額目標</span>
+            <div class="reg-score-nums">
+              <strong id="ui-current-score">$0</strong>
+              <span>/</span>
+              <strong id="ui-target-score">$300</strong>
+            </div>
           </div>
-          <div class="counters">
-            <span class="counter-chip checkout-chip">🧾 結帳次數：<strong id="ui-hands-left">4</strong></span>
-            <span class="counter-chip restock-chip">🔄 補貨次數：<strong id="ui-discards-left">3</strong></span>
+
+          <div class="progress-track">
+            <div id="ui-score-bar" class="progress-fill" style="width: 0%;"></div>
+          </div>
+
+          <div class="info-mini-row">
+            <button id="btn-open-news" class="mini-info-btn" data-type="neutral" title="點擊查看市場快報與悲劇率">
+              <span id="ui-news-btn-label">📰 快報</span>
+            </button>
+            <button id="btn-open-boss" class="mini-info-btn" data-boss="preview" title="點擊查看本週期 Boss 考核">
+              <span id="ui-boss-btn-label">👑 Boss</span>
+            </button>
           </div>
         </div>
 
-        <div class="progress-track">
-          <div id="ui-score-bar" class="progress-fill" style="width: 0%;"></div>
-        </div>
-
-        <div class="calc-display">
-          <div class="combo-box">
-            <span class="combo-label">目前結帳組合</span>
+        <!-- 中方塊：目前組合 ＋ 商品額 × 促銷倍率 -->
+        <div class="panel reg-box reg-calc">
+          <div class="reg-combo-row">
             <strong id="ui-combo-name" class="combo-name">請挑選商品刷條碼</strong>
           </div>
 
@@ -150,43 +153,45 @@
             </div>
           </div>
 
-          <div id="ui-cost-warning" class="cost-warning hidden">
-            💸 本次結帳預計消耗：<strong>-$<span id="ui-est-cost">0</span></strong>
-          </div>
+          <div id="ui-cost-warning" class="cost-warning hidden"></div>
+        </div>
+
+        <!-- 右方塊：結帳與換貨按鈕（剩餘次數在右側） -->
+        <div class="panel reg-box reg-actions">
+          <button id="btn-checkout" class="btn-primary reg-action-btn" disabled>
+            <span class="action-label">✅ 刷條碼結帳</span>
+            <span class="btn-count" id="ui-hands-left" title="剩餘結帳次數">4</span>
+          </button>
+
+          <button id="btn-restock" class="btn-secondary reg-action-btn" disabled>
+            <span class="action-label" id="ui-restock-label">🔄 退貨換貨</span>
+            <span class="btn-count" id="ui-discards-left" title="剩餘換貨次數">3</span>
+          </button>
         </div>
       </section>
 
-      <!-- 下排：貨架手牌區與操作列 -->
+      <!-- 下排：貨架手牌區（純手牌展示，結帳與換貨已移至中排） -->
       <section class="panel shelf-panel">
         <div class="shelf-toolbar">
           <div class="shelf-title">
             <h2>🛒 貨架手牌 <small id="ui-selected-count">已選 0 / 5</small></h2>
             <div class="sort-group">
-              <button id="btn-sort-cat" class="btn-ghost">依分類排序</button>
-              <button id="btn-sort-price" class="btn-ghost">依單價排序</button>
+              <button id="btn-sort-cat" class="btn-ghost">依分類</button>
+              <button id="btn-sort-price" class="btn-ghost">依單價</button>
             </div>
           </div>
-          <button id="btn-view-deck" class="btn-outline">
-            📦 倉庫庫存 (<span id="ui-deck-count">18</span>)
+          <button id="btn-view-deck" class="btn-outline" style="padding:5px 10px;font-size:0.8rem;">
+            📦 庫存 (<span id="ui-deck-count">15</span>)
           </button>
         </div>
 
         <div id="hand-container" class="hand-container"></div>
-
-        <div class="action-bar">
-          <button id="btn-checkout" class="btn-primary btn-lg" disabled>
-            ✅ 刷條碼結帳
-          </button>
-          <button id="btn-restock" class="btn-secondary btn-lg" disabled>
-            🔄 退貨補貨
-          </button>
-        </div>
       </section>
 
     </main>
   </div>
 
-  <!-- ================= 彈窗區（教學 / 設定 / 結算 / 商店 / 開卡包 / 倉庫） ================= -->
+  <!-- ================= 彈窗區 ================= -->
 
   <!-- 0A. 新手教學彈窗 -->
   <div id="modal-tutorial" class="modal-backdrop hidden">
@@ -208,21 +213,21 @@
         </div>
 
         <div class="tutorial-step">
-          <h3>2. 禮券、贈品與萬能卡</h3>
-          <p><strong>禮券</strong>可綁定手牌「永久漲價」；<strong>贈品</strong>貼在手牌上當輪觸發高倍率。</p>
-          <p>商店低機率刷出限量 2 張的 <strong>🃏 全能百搭體驗組</strong>，同時具備食/飲/商三種身分，專救爛牌！</p>
+          <h3>2. 海報拖曳排陣 & 促銷卡</h3>
+          <p>上方海報牆支援<strong>直接拖曳換位</strong>，點選圖示可查看詳細效果或轉賣；促銷槽點開圖示即可點擊「使用」套用到手牌。</p>
+          <p>把主力海報夾在「左翼/右翼聯動看板」中間可觸發最高 <strong>3 重連擊</strong>！</p>
         </div>
 
         <div class="tutorial-step">
-          <h3>3. 海報排陣型 & 燒錢雙面刃</h3>
-          <p>海報牆可按 <strong>◀ / ▶</strong> 調整順序！把主力海報夾在「左翼/右翼聯動看板」中間可觸發最高 <strong>3 重連擊</strong>（兩張複製海報互指則無效空白）。</p>
-          <p>部分強效詞條會<strong>消耗現金啟動</strong>，結帳前會即時預告扣款，沒錢則自動熄火。</p>
+          <h3>3. 進階詞條 & 週期 Boss</h3>
+          <p>高級卡包可開出<strong>🥃易碎玻璃、🌌銀河爆發、♻️可回收、🔢全分類</strong>等強力詞條。</p>
+          <p>每第 <strong>3 關</strong>為週期 Boss 考核，點擊營業額下方的「📰快報」「👑Boss」小按鈕即可隨時查看詳情。</p>
         </div>
 
         <div class="tutorial-step">
-          <h3>4. 經濟新聞 & 準備金利息</h3>
+          <h3>4. 門市公休 & 準備金利息</h3>
           <p>每存 <strong>$5 過關領 $1 利息</strong>（上限 $5）。</p>
-          <p>每 <strong>3 關</strong>更換一次市場檔期，第 4 關起高機率遇到削價競爭等悲劇，記得看過關財經預告，買<strong>公關保險海報</strong>或抽<strong>🛡️抗風險</strong>詞條避險！</p>
+          <p>第 1、2 關可在排班表選擇<strong>🏖️門市公休</strong>跳關領取強力福利，連休兩關打贏第 3 關 Boss 後會在商店一次大爆發兌現！</p>
         </div>
       </div>
 
@@ -267,6 +272,27 @@
     </div>
   </div>
 
+  <!-- 0C. 情報彈窗（查看市場快報／Boss 考核詳情） -->
+  <div id="modal-info" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2 id="ui-info-title">📰 市場快報</h2>
+      <div id="ui-info-body" class="info-modal-body"></div>
+      <button id="btn-close-info" class="btn-primary btn-block">我知道了</button>
+    </div>
+  </div>
+
+  <!-- 0D. 海報／促銷卡詳細彈窗（點擊圖示後展開） -->
+  <div id="modal-inspect" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header-row">
+        <h2 id="ui-inspect-title">📌 卡片詳情</h2>
+      </div>
+      <div id="ui-inspect-body" class="info-modal-body"></div>
+      <div id="ui-inspect-actions" class="inspect-actions"></div>
+      <button id="btn-close-inspect" class="btn-ghost btn-block">關閉</button>
+    </div>
+  </div>
+
   <!-- 1. 過關結算與下期經濟新聞預告 -->
   <div id="modal-round-clear" class="modal-backdrop hidden">
     <div class="modal-card">
@@ -296,7 +322,7 @@
       <div id="shop-perks-banner" class="shop-perks-banner hidden"></div>
 
       <section class="shop-section">
-        <h3>🎁 高級批發卡包 <small>每晚各限購 3 包，越買越貴（內含隨機詞條）</small></h3>
+        <h3>🎁 週期批發卡包 <small>每 3 關刷新一次</small></h3>
         <div id="shop-packs" class="shop-grid"></div>
       </section>
 
@@ -310,12 +336,22 @@
 
       <div class="shop-footer">
         <button id="btn-remove-card" class="btn-danger-outline">🗑️ 銷毀滯銷商品 ($<span id="ui-remove-cost">4</span>)</button>
-        <button id="btn-next-stage" class="btn-primary btn-lg">開門迎接下一班次 ➔</button>
+        <button id="btn-next-stage" class="btn-primary btn-lg">前往下一班次排班 ➔</button>
       </div>
     </div>
   </div>
 
-  <!-- 3B. 本週期 3 關排班表（決定開門營業或門市公休） -->
+  <!-- 3. 開卡包選牌視窗 -->
+  <div id="modal-pack" class="modal-backdrop hidden">
+    <div class="modal-card modal-wide">
+      <h2 id="ui-pack-title">✨ 開啟卡包</h2>
+      <p class="modal-desc">請從以下卡片中挑選 1 張加入庫存：</p>
+      <div id="pack-choices" class="pack-grid"></div>
+      <button id="btn-pack-skip" class="btn-ghost">放棄領取（直接關閉）</button>
+    </div>
+  </div>
+
+  <!-- 3B. 本週期 3 關排班表 -->
   <div id="modal-schedule" class="modal-backdrop hidden">
     <div class="modal-card modal-wide">
       <div class="shop-header">
@@ -332,21 +368,8 @@
         </div>
       </div>
 
-      <!-- 已囤積的公休福利與懸賞清單 -->
       <div id="ui-schedule-pending" class="pending-perks-bar hidden"></div>
-
-      <!-- 3 關排班卡片（第 1 關 / 第 2 關 / 第 3 關 Boss） -->
       <div id="schedule-grid" class="schedule-grid"></div>
-    </div>
-  </div>
-
-  <!-- 3. 開卡包 3 選 1 視窗 -->
-  <div id="modal-pack" class="modal-backdrop hidden">
-    <div class="modal-card modal-wide">
-      <h2 id="ui-pack-title">✨ 開啟高級卡包</h2>
-      <p class="modal-desc">請從以下 3 張隨機附帶詞條的卡片中挑選 1 張加入庫存：</p>
-      <div id="pack-choices" class="pack-grid"></div>
-      <button id="btn-pack-skip" class="btn-ghost">放棄領取（直接關閉）</button>
     </div>
   </div>
 
