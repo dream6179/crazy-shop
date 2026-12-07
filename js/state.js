@@ -34,13 +34,135 @@ export function createCardInstance(template, traits = []) {
   };
 }
 
-// 建立一張實體海報（包含詞條）
+// 建立一張實體海報（包含詞條與動態成長/倒數欄位 runtime）
 export function createPosterInstance(template, traits = []) {
+  const runtime = {};
+  if (template.effectType === 'decay_mult') {
+    runtime.currentMult = template.initialMult ?? 2.5;
+  }
+  if (template.effectType === 'scale_on_card_add' || template.effectType === 'eat_right_poster') {
+    runtime.bonusMult = 0;
+  }
+  if (template.effectType === 'scale_on_promo_use') {
+    runtime.bonusChips = 0;
+  }
+
   return {
     uid: uid('poster'),
     ...template,
-    traits: traits.map(t => ({ ...t }))
+    traits: traits.map(t => ({ ...t })),
+    runtime
   };
+}
+
+// ================= 動態營運規則查詢（匯總所有被動海報） =================
+
+export function getMinMoney(state) {
+  let debt = 0;
+  for (const p of state.posters || []) {
+    if (p.effectType === 'overdraft') {
+      debt += p.debtLimit || 20;
+    }
+  }
+  return -debt;
+}
+
+export function canAfford(state, cost) {
+  return (state.money - cost) >= getMinMoney(state);
+}
+
+export function getStageLimits(state, cfg) {
+  let handSize = cfg.handSize;
+  let discards = cfg.discardsPerStage;
+  let lockOneHand = false;
+
+  for (const p of state.posters || []) {
+    if (p.effectType === 'hand_size_bonus') {
+      handSize += p.value || 1;
+    } else if (p.effectType === 'discard_bonus') {
+      discards += p.value || 1;
+    } else if (p.effectType === 'lock_one_hand') {
+      lockOneHand = true;
+      discards += p.discardBonus || 2;
+    }
+  }
+
+  return {
+    handSize,
+    handsPerStage: lockOneHand ? 1 : cfg.handsPerStage,
+    discardsPerStage: discards,
+    lockOneHand
+  };
+}
+
+export function getShopDiscountRate(state) {
+  let rate = 0;
+  for (const p of state.posters || []) {
+    if (p.effectType === 'shop_discount') {
+      rate += p.discountRate || 0.2;
+    }
+  }
+  return Math.min(0.6, Number(rate.toFixed(2)));
+}
+
+export function getDiscountedPrice(rawPrice, state) {
+  const rate = getShopDiscountRate(state);
+  if (rate <= 0) return rawPrice;
+  return Math.max(1, Math.round(rawPrice * (1 - rate)));
+}
+
+export function getShopExtraSlots(state) {
+  let extra = 0;
+  for (const p of state.posters || []) {
+    if (p.effectType === 'shop_extra_slot') {
+      extra += p.value || 1;
+    }
+  }
+  return extra;
+}
+
+export function hasFreeFirstReroll(state) {
+  return (state.posters || []).some(p => p.effectType === 'free_first_reroll');
+}
+
+export function getInterestMultiplier(state) {
+  let mul = 1;
+  for (const p of state.posters || []) {
+    if (p.effectType === 'interest_boost') {
+      mul *= p.interestMul || 2;
+    }
+  }
+  return mul;
+}
+
+// ================= 狀態初始化與舊存檔自動相容 =================
+
+export function normalizeState(state, db) {
+  if (!state) return null;
+  if (typeof state.handsPlayed !== 'number') state.handsPlayed = 0;
+  if (typeof state.discardsUsed !== 'number') state.discardsUsed = 0;
+  if (!Array.isArray(state.posters)) state.posters = [];
+
+  for (const p of state.posters) {
+    if (!p.runtime) p.runtime = {};
+    if (p.effectType === 'decay_mult' && typeof p.runtime.currentMult !== 'number') {
+      p.runtime.currentMult = p.initialMult ?? 2.5;
+    }
+    if (
+      (p.effectType === 'scale_on_card_add' || p.effectType === 'eat_right_poster') &&
+      typeof p.runtime.bonusMult !== 'number'
+    ) {
+      p.runtime.bonusMult = 0;
+    }
+    if (p.effectType === 'scale_on_promo_use' && typeof p.runtime.bonusChips !== 'number') {
+      p.runtime.bonusChips = 0;
+    }
+  }
+
+  if (state.shop && typeof state.shop.freeRerollAvailable !== 'boolean') {
+    state.shop.freeRerollAvailable = false;
+  }
+  return state;
 }
 
 export function createInitialState(db) {
@@ -62,7 +184,9 @@ export function createInitialState(db) {
     score: 0,
     targetScore: calcStageTarget(cfg, 1),
     handsLeft: cfg.handsPerStage,
+    handsPlayed: 0,
     discardsLeft: cfg.discardsPerStage,
+    discardsUsed: 0,
 
     // 牌庫與手牌
     masterDeck,
@@ -74,8 +198,8 @@ export function createInitialState(db) {
     // 海報牆與促銷消耗品
     posters: [],
     promos: [
-      { uid: uid('promo'), ...db.special.promos[0] }, // 開局送 1 張品牌折價禮券
-      { uid: uid('promo'), ...db.special.promos[2] }  // 開局送 1 張限量滿額贈品
+      { uid: uid('promo'), ...db.special.promos[0] },
+      { uid: uid('promo'), ...db.special.promos[2] }
     ],
 
     // 每 3 關一循環的市場檔期與預告
@@ -85,8 +209,8 @@ export function createInitialState(db) {
     // 商店狀態（每晚重置）
     shop: {
       singles: [],
-      packBought: { product: 0, poster: 0 },
       rerollCost: cfg.rerollBaseCost,
+      freeRerollAvailable: false,
       removeUsed: false
     },
 
@@ -97,19 +221,22 @@ export function createInitialState(db) {
   return state;
 }
 
-// 開始新關卡時重置牌庫與當輪贈品貼紙
+// 開始新關卡時重置牌庫、當輪贈品貼紙與動態回合限制
 export function startStageDeck(state, cfg) {
+  const limits = getStageLimits(state, cfg);
   state.score = 0;
   state.targetScore = calcStageTarget(cfg, state.stage);
-  state.handsLeft = cfg.handsPerStage;
-  state.discardsLeft = cfg.discardsPerStage;
+  state.handsLeft = limits.handsPerStage;
+  state.handsPlayed = 0;
+  state.discardsLeft = limits.discardsPerStage;
+  state.discardsUsed = 0;
   state.selectedUids = [];
 
   state.masterDeck.forEach(c => { c.attachedGift = null; });
   state.drawPile = shuffle(state.masterDeck);
   state.discardPile = [];
   state.hand = [];
-  drawToHand(state, cfg.handSize);
+  drawToHand(state, limits.handSize);
 }
 
 export function drawToHand(state, handSize) {
