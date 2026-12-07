@@ -29,12 +29,59 @@
       "desc": "【高級卡限定】參與結帳時，額外提供 +0.5 促銷倍率。"
     },
     {
+      "id": "trait_polychrome",
+      "name": "多彩霓虹",
+      "badge": "🌈×1.4倍",
+      "style": "normal",
+      "effect": "mul_mult",
+      "value": 1.4,
+      "highRarityOnly": true,
+      "desc": "【高級卡限定】參與結帳時，促銷倍率直接 ×1.4！"
+    },
+    {
       "id": "trait_anti_risk",
       "name": "專利抗風險",
       "badge": "🛡️抗風險",
       "style": "shield",
       "effect": "immune_bad_news",
-      "desc": "免疫所有負面經濟新聞，單價不會被削價歸零也不會被扣收益。"
+      "desc": "免疫所有負面經濟新聞與 Boss 降價限制，單價不會被削價或扣收益。"
+    },
+    {
+      "id": "trait_digital",
+      "name": "全能數字",
+      "badge": "🔢全分類",
+      "style": "shield",
+      "effect": "counts_as_all",
+      "desc": "結帳判定與海報觸發時，同時視為「食物、飲品、商品」全分類！"
+    },
+    {
+      "id": "trait_recyclable",
+      "name": "可回收包裝",
+      "badge": "♻️回手",
+      "style": "shield",
+      "effect": "recycle_once",
+      "desc": "每關首次刷條碼結帳後不進棄牌堆，直接回到手牌可再次使用。"
+    },
+    {
+      "id": "trait_glass",
+      "name": "易碎玻璃裝",
+      "badge": "🥃×2易碎",
+      "style": "cost",
+      "effect": "glass_fragile",
+      "priceMul": 2,
+      "breakChance": 0.25,
+      "desc": "【高風險】結帳時此商品單價 ×2，但結算後有 25% 機率直接從牌庫永久損毀！"
+    },
+    {
+      "id": "trait_galaxy",
+      "name": "銀河超新星",
+      "badge": "🌌爆發易碎",
+      "style": "cost",
+      "effect": "galaxy_burst",
+      "triggerChance": 0.25,
+      "multMul": 1.5,
+      "highRarityOnly": true,
+      "desc": "【高級卡高風險】結帳有 25% 機率額外重算 1 次並使總倍率 ×1.5，觸發後此卡永久損毀！"
     },
     {
       "id": "trait_burn_retrigger",
@@ -101,6 +148,15 @@
       "effect": "add_mult",
       "value": 1.0,
       "desc": "每筆結帳額外提供 +1.0 促銷倍率。"
+    },
+    {
+      "id": "ptrait_polychrome",
+      "name": "炫彩燈箱",
+      "badge": "🌈×1.25倍",
+      "style": "normal",
+      "effect": "mul_mult",
+      "value": 1.25,
+      "desc": "每筆結帳結束時，總倍率額外 ×1.25！"
     }
   ]
 }
