@@ -8,6 +8,7 @@ import {
   getStageLimits,
   getOccupiedPosterSlots,
   canAfford,
+  isPosterActive,
   saveState,
   loadState,
   clearSave
@@ -306,22 +307,32 @@ function handleCheckout() {
   chipsEl.classList.add('score-pop');
   multEl.classList.add('score-pop');
 
-  if (result.forceZeroScore) {
-    showToast('⚠️ 一鼓作氣第 2 刀力竭，本筆得分歸 0！', 'bad');
-  } else if (result.mult >= 50) {
-    showToast(`🔥 瘋狂結算！×${result.mult} 轟出 $${result.total}！`, 'good');
-  }
-
   state.score += result.total;
   state.handsPlayed = (state.handsPlayed || 0) + 1;
   state.handsLeft -= 1;
 
+  // 處理打出的手牌：損毀永久移出牌庫 ／ 可回收直接留回手牌 ／ 其餘進棄牌堆
   const usedSet = new Set(state.selectedUids);
+  const brokenSet = new Set(result.brokenUids || []);
+  const recycledSet = new Set(result.recycledUids || []);
+
+  if (brokenSet.size > 0) {
+    state.masterDeck = state.masterDeck.filter(c => !brokenSet.has(c.uid));
+  }
+
   const remainingHand = [];
   for (const c of state.hand) {
     if (usedSet.has(c.uid)) {
       c.attachedGift = null;
-      state.discardPile.push(c);
+      if (brokenSet.has(c.uid)) {
+        // 易碎品已永久損毀，不再進任何牌堆
+        continue;
+      } else if (recycledSet.has(c.uid)) {
+        c.recycledThisStage = true;
+        remainingHand.push(c);
+      } else {
+        state.discardPile.push(c);
+      }
     } else {
       remainingHand.push(c);
     }
@@ -330,12 +341,27 @@ function handleCheckout() {
   state.selectedUids = [];
   uiState.activePromoUid = null;
 
+  // 顯示本次結帳重點提示（碎裂／爆發／回手／一鼓作氣）
+  if (result.forceZeroScore) {
+    showToast('⚠️ 一鼓作氣第 2 刀力竭，本筆得分歸 0！', 'bad');
+  } else if (brokenSet.size > 0) {
+    const breakLog = result.logs.find(l => l.includes('碎裂') || l.includes('摔破'));
+    showToast(breakLog || `💥 有 ${brokenSet.size} 張易碎商品卡永久損毀！`, 'bad');
+  } else if (result.mult >= 50) {
+    showToast(`🔥 瘋狂結算！×${result.mult} 轟出 $${result.total}！`, 'good');
+  } else if (recycledSet.size > 0) {
+    showToast(`♻️ 可回收包裝發動，${recycledSet.size} 張商品直接回到手牌！`, 'good');
+  }
+
+  // 判定達標、保命、失敗或繼續抽牌
   if (state.score >= state.targetScore) {
     handleStageClear();
   } else if (state.handsLeft <= 0) {
-    // 檢查【總部緊急紓困金】保命海報
     const bailoutIdx = state.posters.findIndex(
-      p => p.effectType === 'bailout_save' && state.score >= state.targetScore * (p.minRatio || 0.25)
+      p =>
+        isPosterActive(p, state) &&
+        p.effectType === 'bailout_save' &&
+        state.score >= state.targetScore * (p.minRatio || 0.25)
     );
     if (bailoutIdx !== -1) {
       const usedBailout = state.posters.splice(bailoutIdx, 1)[0];
@@ -351,13 +377,39 @@ function handleCheckout() {
     syncUI();
     showModal('modal-gameover');
   } else {
-    drawToHand(state, getStageLimits(state, db.config).handSize);
+    // 異象侵擾 Boss：結帳後隨機抽棄 1 張剩餘手牌
+    if (state.activeBossRule?.effect === 'discard_after_checkout' && state.hand.length > 0) {
+      const count = state.activeBossRule.value || 1;
+      for (let k = 0; k < count && state.hand.length > 0; k++) {
+        const randIdx = Math.floor(Math.random() * state.hand.length);
+        const victim = state.hand.splice(randIdx, 1)[0];
+        victim.attachedGift = null;
+        state.discardPile.push(victim);
+        showToast(`👾 異象侵擾抽檢：強制移除了手牌【${victim.name}】！`, 'bad');
+      }
+    }
+
+    const maxDraw =
+      state.activeBossRule?.effect === 'fixed_draw' ? (state.activeBossRule.value || 3) : Infinity;
+    drawToHand(state, getStageLimits(state, db.config).handSize, maxDraw);
     syncUI();
   }
 }
 
 function handleRestock() {
   if (state.phase !== 'playing' || state.discardsLeft <= 0 || state.selectedUids.length === 0) return;
+
+  // 過路進貨收費 Boss：補貨前強制扣錢
+  const restockCost =
+    state.activeBossRule?.effect === 'restock_cost' ? (state.activeBossRule.value || 3) : 0;
+  if (restockCost > 0) {
+    if (!canAfford(state, restockCost)) {
+      audio.playError();
+      showToast(`🚧 過路收費不足 $${restockCost}，無法退貨補貨！`, 'bad');
+      return;
+    }
+    state.money -= restockCost;
+  }
 
   const discardSet = new Set(state.selectedUids);
   const keep = [];
@@ -375,7 +427,9 @@ function handleRestock() {
   state.discardsUsed = (state.discardsUsed || 0) + 1;
   uiState.activePromoUid = null;
 
-  drawToHand(state, getStageLimits(state, db.config).handSize);
+  const maxDraw =
+    state.activeBossRule?.effect === 'fixed_draw' ? (state.activeBossRule.value || 3) : Infinity;
+  drawToHand(state, getStageLimits(state, db.config).handSize, maxDraw);
   audio.playClick();
   syncUI();
 }
@@ -387,7 +441,12 @@ function handleStageClear(viaBailout = false) {
   const salary = calcRoundClearSalary(state, db.config);
   state.money += salary.total;
 
-  // 結算退燒類海報（如網紅打卡熱潮）
+  // 過關後解除本關封印狀態（讓打烊商店內的貴賓折價海報恢復生效）
+  const wasBossStage = !!state.activeBossRule;
+  state.activeBossRule = null;
+  state.sealedPosterUid = null;
+  state.dominantCategory = null;
+
   const clearNotices = runStageClearPosterHooks(state);
   if (clearNotices.length > 0 && !viaBailout) {
     showToast(clearNotices[0], 'info');
@@ -401,8 +460,12 @@ function handleStageClear(viaBailout = false) {
   const bailoutRow = viaBailout
     ? `<div style="color:#d97706;font-size:0.84rem;font-weight:700;">🚑 本關已啟動總部緊急紓困保命過關</div>`
     : '';
+  const bossClearRow = wasBossStage
+    ? `<div style="color:#059669;font-size:0.84rem;font-weight:800;">👑 恭喜通過本週期 Boss 考核！</div>`
+    : '';
 
   document.getElementById('ui-salary-breakdown').innerHTML = `
+    ${bossClearRow}
     ${bailoutRow}
     <div style="display:flex;justify-content:space-between;"><span>本班次底薪</span><strong>+$${salary.base}</strong></div>
     <div style="display:flex;justify-content:space-between;"><span>剩餘結帳次數獎金 (${state.handsLeft} 次)</span><strong>+$${salary.handBonus}</strong></div>
@@ -433,7 +496,6 @@ function toggleBossMode(force) {
 
 // ================= 事件綁定 =================
 function bindEvents() {
-  // --- 首頁主選單按鈕 ---
   document.getElementById('btn-home-continue').onclick = () => {
     const saved = loadState();
     if (!saved) return;
@@ -461,7 +523,6 @@ function bindEvents() {
     showModal('modal-settings');
   };
 
-  // --- 教學 & 設定彈窗 ---
   document.getElementById('btn-close-tutorial').onclick = () => {
     audio.playClick();
     hideModal('modal-tutorial');
@@ -493,7 +554,6 @@ function bindEvents() {
     showHomeScreen();
   };
 
-  // --- 遊戲內頂部按鈕 ---
   document.getElementById('btn-back-home').onclick = () => {
     audio.playClick();
     showHomeScreen();
@@ -516,7 +576,6 @@ function bindEvents() {
     if (settings.soundEnabled) audio.playClick();
   };
 
-  // --- 遊戲核心操作 ---
   document.getElementById('btn-checkout').onclick = handleCheckout;
   document.getElementById('btn-restock').onclick = handleRestock;
 
@@ -594,14 +653,16 @@ function bindEvents() {
       state.nextNews = null;
     }
 
-    // 開門營業前觸發【惡意併購公告】等開場海報鉤子
+    // 先跑開場併購海報，再抽本關 Boss 與計算動態上限（避免 Boss 封印到剛被吞噬的海報）
     const startNotices = runStageStartPosterHooks(state);
     state.phase = 'playing';
-    startStageDeck(state, db.config);
+    startStageDeck(state, db.config, db);
     audio.playClick();
     syncUI();
 
-    if (startNotices.length > 0) {
+    if (state.activeBossRule) {
+      showToast(`🚨 進入 Boss 關：【${state.activeBossRule.name}】`, 'bad');
+    } else if (startNotices.length > 0) {
       showToast(startNotices[0], 'info');
     }
   };
@@ -618,7 +679,6 @@ function bindEvents() {
     showHomeScreen();
   };
 
-  // --- 老闆鍵（首頁與遊戲中皆可隨時觸發） ---
   document.getElementById('btn-boss-key').onclick = () => toggleBossMode(true);
   document.getElementById('btn-exit-boss').onclick = () => toggleBossMode(false);
   window.addEventListener('keydown', e => {
