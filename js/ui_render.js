@@ -1,11 +1,13 @@
 import {
+  calcStageTarget,
   getOccupiedPosterSlots,
   getWildcardCount,
   calcTragedyChance,
   getMinMoney,
   canAfford,
   getShopDiscountRate,
-  isPosterActive
+  isPosterActive,
+  ensurePeriodSchedule
 } from './state.js';
 import { calculateCheckout, getEffectiveCardPrice } from './engine_poster.js';
 import {
@@ -58,7 +60,7 @@ export function showToast(message, type = 'info') {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     el.style.opacity = '0';
-  }, 2800);
+  }, 3000);
 }
 
 function renderTraitBadges(traits = []) {
@@ -88,7 +90,6 @@ function getPosterRuntimeBadge(p) {
   return '';
 }
 
-// 動態建立／更新「第 3 關 Boss 考核條」（不需改動 index.html）
 function renderBossBanner(state, cfg) {
   const newsBar = document.getElementById('ui-news-bar');
   if (!newsBar) return;
@@ -159,9 +160,11 @@ export function renderAll(state, db, uiState, handlers) {
   const isBossStage = !!state.activeBossRule;
   document.getElementById('ui-stage').textContent = isBossStage ? `${state.stage} (BOSS)` : state.stage;
   const remainInPeriod = cfg.periodLength - ((state.stage - 1) % cfg.periodLength);
+  const pendingCount = state.pendingShopPerks?.length || 0;
+  const pendingTag = pendingCount > 0 ? `・🎁待兌×${pendingCount}` : '';
   document.getElementById('ui-period-countdown').textContent = isBossStage
-    ? '🔥 週期考核關'
-    : `檔期剩 ${remainInPeriod} 關`;
+    ? `🔥 週期考核關${pendingTag}`
+    : `檔期剩 ${remainInPeriod} 關${pendingTag}`;
 
   const moneyEl = document.getElementById('ui-money');
   moneyEl.textContent = state.money;
@@ -319,7 +322,6 @@ function renderRegister(state, cfg) {
   document.getElementById('btn-checkout').disabled =
     selectedCards.length === 0 || state.handsLeft <= 0 || state.phase !== 'playing';
 
-  // 補貨按鈕：若遇到「過路進貨收費」Boss 則顯示扣款並檢核餘額
   const restockBtn = document.getElementById('btn-restock');
   const restockCost =
     state.activeBossRule?.effect === 'restock_cost' ? (state.activeBossRule.value || 3) : 0;
@@ -372,26 +374,197 @@ function renderHand(state, cfg, uiState, handlers) {
   });
 }
 
+// ================= 3 關排班表（門市公休決策視窗） =================
+
+export function renderScheduleModal(state, db, handlers) {
+  const cfg = db.config;
+  const schedule = ensurePeriodSchedule(state, db);
+  const periodNum = schedule.periodIndex + 1;
+  const startNum = schedule.stages[0].stageNum;
+  const endNum = schedule.stages[schedule.stages.length - 1].stageNum;
+
+  document.getElementById('ui-schedule-period').textContent =
+    `📅 第 ${periodNum} 檔期排班表（第 ${startNum} ～ ${endNum} 關）`;
+  document.getElementById('ui-schedule-money').textContent = state.money;
+  document.getElementById('ui-schedule-news').textContent =
+    `📰 本檔期市場：【${state.currentNews.title}】${state.currentNews.desc}`;
+
+  // 顯示已累積的公休商店福利與臨時戰力
+  const pendingBar = document.getElementById('ui-schedule-pending');
+  const pills = [];
+  for (const perk of state.pendingShopPerks || []) {
+    pills.push(`${perk.icon} ${perk.name}（下家商店兌現）`);
+  }
+  if (state.doubleNextPerk) pills.push('✨ 下次公休福利翻倍 ×2');
+  if ((state.bossBountyBonus || 0) > 0) pills.push(`🏆 Boss 懸賞 +$${state.bossBountyBonus}`);
+  if ((state.nextStageBuffs?.extraHands || 0) > 0) {
+    pills.push(`⚡ 下關結帳 +${state.nextStageBuffs.extraHands}`);
+  }
+  if ((state.nextStageBuffs?.extraHandSize || 0) > 0) {
+    pills.push(`📦 下關手牌 +${state.nextStageBuffs.extraHandSize}`);
+  }
+  if ((state.nextStageBuffs?.bossTargetReduction || 0) > 0) {
+    pills.push(`🧼 Boss 目標 -${Math.round(state.nextStageBuffs.bossTargetReduction * 100)}%`);
+  }
+
+  if (pills.length > 0) {
+    pendingBar.classList.remove('hidden');
+    pendingBar.innerHTML =
+      `<span>🎁 已累積公休福利：</span>` +
+      pills.map(t => `<span class="pending-pill">${t}</span>`).join('');
+  } else {
+    pendingBar.classList.add('hidden');
+  }
+
+  // 渲染 3 關排班卡片
+  const grid = document.getElementById('schedule-grid');
+  grid.innerHTML = '';
+  const boss = state.periodBossRule;
+
+  schedule.stages.forEach(entry => {
+    const isCurrent = entry.stageNum === state.stage;
+    const baseTarget = calcStageTarget(cfg, entry.stageNum);
+    let estTarget = baseTarget;
+    if (entry.isBoss && boss) {
+      let mul = boss.effect === 'target_mul' ? (boss.value || 1.4) : 1;
+      if (state.nextStageBuffs?.bossTargetReduction > 0) {
+        mul *= Math.max(0.5, 1 - state.nextStageBuffs.bossTargetReduction);
+      }
+      estTarget = Math.round((baseTarget * mul) / 10) * 10;
+    }
+
+    const statusText =
+      entry.status === 'cleared'
+        ? '✅ 已營業達標'
+        : entry.status === 'skipped'
+          ? '🏖️ 已公休跳關'
+          : isCurrent
+            ? (entry.isBoss ? '🚨 強制開門考核' : '👉 當前班次')
+            : '⏳ 待排班';
+
+    const card = document.createElement('div');
+    card.className = [
+      'schedule-card',
+      isCurrent ? 'is-current' : '',
+      entry.isBoss ? 'is-boss' : '',
+      entry.status === 'cleared' ? 'is-done' : '',
+      entry.status === 'skipped' ? 'is-skipped' : ''
+    ].join(' ');
+
+    const bodyHtml = entry.isBoss
+      ? `
+        <div class="perk-preview-box is-boss-box">
+          <div style="font-weight:900;margin-bottom:3px;">
+            ${boss ? `${boss.icon} Boss：${boss.name}` : '👑 週期結算考核'}
+          </div>
+          <div>${boss ? boss.desc : '強制開門迎戰本週期總結算！'}</div>
+          <div style="margin-top:4px;font-weight:800;color:#b91c1c;">🔒 週期考核不可公休，打贏後兌現所有商店福利！</div>
+        </div>
+      `
+      : `
+        <div class="perk-preview-box">
+          <div style="font-weight:900;margin-bottom:3px;">
+            🏖️ 本關公休福利：${entry.perk ? `${entry.perk.icon} ${entry.perk.name}` : '無'}
+          </div>
+          <div>${entry.perk ? entry.perk.desc : ''}</div>
+        </div>
+      `;
+
+    let actionsHtml = '';
+    if (isCurrent) {
+      actionsHtml = `
+        <div class="schedule-actions">
+          <button class="btn-primary btn-block" data-act="open">
+            ${entry.isBoss ? '🔥 開門迎戰 Boss' : '🏪 照常開門營業'}
+          </button>
+          ${
+            entry.isBoss
+              ? ''
+              : `<button class="btn-secondary btn-block" data-act="skip">🏖️ 門市公休（跳關領福利）</button>`
+          }
+        </div>
+      `;
+    } else {
+      actionsHtml = `<div style="font-size:0.75rem;color:#94a3b8;text-align:center;">${statusText}</div>`;
+    }
+
+    card.innerHTML = `
+      <div>
+        <div class="schedule-head">
+          <span class="schedule-stage-label">${entry.isBoss ? '👑 ' : ''}第 ${entry.stageNum} 關</span>
+          <span class="schedule-status-badge">${statusText}</span>
+        </div>
+        <div class="schedule-target" style="margin:6px 0;">
+          營業額目標：<strong>$${estTarget}</strong>
+        </div>
+        ${bodyHtml}
+      </div>
+      ${actionsHtml}
+    `;
+
+    const btnOpen = card.querySelector('[data-act="open"]');
+    const btnSkip = card.querySelector('[data-act="skip"]');
+    if (btnOpen) btnOpen.onclick = () => handlers.onScheduleStartStage();
+    if (btnSkip) btnSkip.onclick = () => handlers.onScheduleSkipStage();
+
+    grid.appendChild(card);
+  });
+}
+
+// ================= 打烊批發商店 =================
+
 export function renderShopModal(state, db, handlers) {
   const cfg = db.config;
   ensurePeriodPacks(state, db);
 
   const minMoney = getMinMoney(state);
   const discountPct = Math.round(getShopDiscountRate(state) * 100);
+  const holidayMul = state.shop.holidayDiscountMul ?? 1;
   const walletText = minMoney < 0 ? `${state.money} (可透支至 ${minMoney})` : `${state.money}`;
   document.getElementById('ui-shop-money').textContent = walletText;
 
-  const rerollCost = state.shop.freeRerollAvailable ? 0 : state.shop.rerollCost;
-  document.getElementById('ui-reroll-cost').textContent = rerollCost === 0 ? '0 免費' : rerollCost;
+  // 顯示公休福利一次兌現看板
+  const perksBanner = document.getElementById('shop-perks-banner');
+  if (perksBanner) {
+    const logs = state.shop.appliedPerksLog || [];
+    if (logs.length > 0) {
+      perksBanner.classList.remove('hidden');
+      perksBanner.innerHTML =
+        `<strong>🎉 公休福利已在本商店爆發兌現：</strong>` +
+        logs.map(l => `<div>• ${l}</div>`).join('');
+    } else {
+      perksBanner.classList.add('hidden');
+    }
+  }
 
+  // 刷新貨架按鈕（支援多次免費刷新）
+  const freeRerolls = state.shop.freeRerollsLeft || 0;
+  const rerollCost = freeRerolls > 0 ? 0 : state.shop.rerollCost;
+  const rerollBtn = document.getElementById('btn-shop-reroll');
+  rerollBtn.innerHTML =
+    freeRerolls > 0
+      ? `🎲 免費刷新 (剩 <span id="ui-reroll-cost">${freeRerolls}</span> 次)`
+      : `🎲 刷新貨架 ($<span id="ui-reroll-cost">${rerollCost}</span>)`;
+
+  // 銷毀滯銷商品按鈕（支援免費清倉與多次疊加）
   const removeCost = getRemoveCardCost(state, cfg);
-  document.getElementById('ui-remove-cost').textContent = removeCost;
+  const removeLeft = state.shop.removeLeft ?? 0;
+  const removeBtn = document.getElementById('btn-remove-card');
+  removeBtn.innerHTML =
+    removeLeft <= 0
+      ? `🗑️ 今晚已銷毀 (<span id="ui-remove-cost">0</span>)`
+      : removeCost === 0
+        ? `🗑️ 免費銷毀商品 ($<span id="ui-remove-cost">0</span>・剩${removeLeft}次)`
+        : `🗑️ 銷毀滯銷商品 ($<span id="ui-remove-cost">${removeCost}</span>)`;
 
   const stagesUntilPackRefresh = cfg.periodLength - ((state.stage - 1) % cfg.periodLength);
   const packTitleEl = document.querySelector('#modal-shop .shop-section h3');
   if (packTitleEl) {
-    const discTag = discountPct > 0 ? `・🏷️ 貴賓全館 -${discountPct}%` : '';
-    packTitleEl.innerHTML = `🎁 週期批發卡包 <small>每 ${cfg.periodLength} 關刷新一次（剩 ${stagesUntilPackRefresh} 關補貨${discTag}）</small>`;
+    const tags = [];
+    if (discountPct > 0) tags.push(`🏷️ 貴賓 -${discountPct}%`);
+    if (holidayMul < 1) tags.push(`🔥 公休特賣 ${Math.round(holidayMul * 100)}%`);
+    const tagStr = tags.length > 0 ? `・${tags.join(' / ')}` : '';
+    packTitleEl.innerHTML = `🎁 週期批發卡包 <small>每 ${cfg.periodLength} 關刷新一次（剩 ${stagesUntilPackRefresh} 關補貨${tagStr}）</small>`;
   }
 
   const hintEl = document.getElementById('ui-shop-news-hint');
@@ -404,7 +577,7 @@ export function renderShopModal(state, db, handlers) {
     hintEl.textContent = `目前檔期：【${state.currentNews.title}】`;
   }
 
-  // 1. 四種週期卡包（貴/便宜 × 商品/海報）
+  // 1. 四種週期卡包
   const packsEl = document.getElementById('shop-packs');
   packsEl.innerHTML = '';
   ['product_premium', 'product_cheap', 'poster_premium', 'poster_cheap'].forEach(packKey => {
@@ -460,9 +633,9 @@ export function renderShopModal(state, db, handlers) {
     singlesEl.appendChild(card);
   });
 
-  document.getElementById('btn-shop-reroll').disabled = !canAfford(state, rerollCost);
-  document.getElementById('btn-remove-card').disabled =
-    state.shop.removeUsed || !canAfford(state, removeCost) || state.masterDeck.length <= 5;
+  rerollBtn.disabled = !canAfford(state, rerollCost);
+  removeBtn.disabled =
+    removeLeft <= 0 || !canAfford(state, removeCost) || state.masterDeck.length <= 5;
 }
 
 export function renderPackModal(packMeta, choices, onPick) {
