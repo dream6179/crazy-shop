@@ -18,8 +18,44 @@
 </head>
 <body>
 
-  <!-- ================= 主遊戲介面 ================= -->
-  <div id="app" class="app-shell">
+  <!-- ================= 首頁主選單畫面 ================= -->
+  <div id="home-screen" class="home-screen">
+    <div class="home-card">
+      <div class="home-hero">
+        <div class="home-logo">🧾</div>
+        <span class="brand-badge">POS-X // VER 1.0</span>
+        <h1 class="home-title">瘋狂商店</h1>
+        <p class="home-subtitle">刷爆條碼・海報連攜・看經濟新聞避險</p>
+      </div>
+
+      <nav class="home-menu">
+        <button id="btn-home-continue" class="btn-primary btn-lg menu-btn hidden">
+          <span>▶️ 繼續遊戲</span>
+          <small id="ui-save-preview" class="save-preview">第 1 關・資金 $10</small>
+        </button>
+
+        <button id="btn-home-new" class="btn-primary btn-lg menu-btn">
+          <span>🆕 開始新遊戲</span>
+        </button>
+
+        <div class="home-menu-row">
+          <button id="btn-home-tutorial" class="btn-secondary btn-lg menu-btn">
+            📖 新手教學
+          </button>
+          <button id="btn-home-settings" class="btn-outline btn-lg menu-btn">
+            ⚙️ 系統設定
+          </button>
+        </div>
+      </nav>
+
+      <div class="home-footer">
+        <span>💡 上班隨時按 <kbd>Esc</kbd> 一鍵切換 ERP 盤點報表</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 主遊戲介面（預設隱藏，進入遊戲後顯示） ================= -->
+  <div id="app" class="app-shell hidden">
 
     <!-- 頂部狀態列 -->
     <header class="topbar">
@@ -42,13 +78,15 @@
       </div>
 
       <div class="topbar-actions">
+        <button id="btn-back-home" class="icon-btn" title="返回首頁（進度自動存檔）">🏠</button>
         <button id="btn-sound" class="icon-btn" title="開關音效">🔊</button>
-        <button id="btn-rules" class="icon-btn" title="牌型與規則說明">❓</button>
+        <button id="btn-rules" class="icon-btn" title="新手教學與牌型表">❓</button>
+        <button id="btn-game-settings" class="icon-btn" title="系統設定">⚙️</button>
         <button id="btn-boss-key" class="boss-btn" title="快捷鍵 Esc 一鍵偽裝">📊 報表 (Esc)</button>
       </div>
     </header>
 
-    <!-- 經濟新聞快報條（顯示當前生效的紅利/悲劇） -->
+    <!-- 經濟新聞快報條 -->
     <section class="news-bar" id="ui-news-bar" data-type="neutral">
       <span class="news-badge" id="ui-news-badge">📰 市場快報</span>
       <p class="news-text" id="ui-news-text">試營運期間風平浪靜，安心衝刺第一筆業績吧！</p>
@@ -58,16 +96,14 @@
     <!-- 中央主工作區 -->
     <main class="workspace">
 
-      <!-- 上排：海報牆（支援左右換位、左右複製、免佔格） + 促銷消耗品槽 -->
+      <!-- 上排：海報牆 + 促銷卡槽 -->
       <section class="top-decks">
         <div class="panel poster-panel">
           <div class="panel-header">
             <h2>📌 店內海報牆 <small id="ui-poster-count">0 / 5</small></h2>
             <span class="panel-hint">左右調整順序可觸發「複製海報」連攜</span>
           </div>
-          <div id="poster-wall" class="poster-wall">
-            <!-- 由 ui_render.js 動態渲染 -->
-          </div>
+          <div id="poster-wall" class="poster-wall"></div>
         </div>
 
         <div class="panel promo-panel">
@@ -75,9 +111,7 @@
             <h2>🎟️ 促銷卡槽 <small id="ui-promo-count">0 / 3</small></h2>
             <span class="panel-hint">禮券永久漲價 / 贈品當輪爆發</span>
           </div>
-          <div id="promo-slots" class="promo-slots">
-            <!-- 禮券與贈品放這裡，不佔抽牌名額 -->
-          </div>
+          <div id="promo-slots" class="promo-slots"></div>
         </div>
       </section>
 
@@ -116,7 +150,6 @@
             </div>
           </div>
 
-          <!-- 燒錢雙面刃詞條即時扣款預告 -->
           <div id="ui-cost-warning" class="cost-warning hidden">
             💸 本次結帳預計消耗：<strong>-$<span id="ui-est-cost">0</span></strong>
           </div>
@@ -138,9 +171,7 @@
           </button>
         </div>
 
-        <div id="hand-container" class="hand-container">
-          <!-- 商品卡由 ui_render.js 動態渲染 -->
-        </div>
+        <div id="hand-container" class="hand-container"></div>
 
         <div class="action-bar">
           <button id="btn-checkout" class="btn-primary btn-lg" disabled>
@@ -155,15 +186,92 @@
     </main>
   </div>
 
-  <!-- ================= 彈窗區（結算 / 商店 / 開卡包 / 倉庫） ================= -->
+  <!-- ================= 彈窗區（教學 / 設定 / 結算 / 商店 / 開卡包 / 倉庫） ================= -->
+
+  <!-- 0A. 新手教學彈窗 -->
+  <div id="modal-tutorial" class="modal-backdrop hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-header-row">
+        <h2>📖 瘋狂商店・新手店長手冊</h2>
+      </div>
+
+      <div class="tutorial-grid">
+        <div class="tutorial-step">
+          <h3>1. 刷條碼湊組合（核心計分）</h3>
+          <p>每班次挑選 <strong>1～5 張</strong>手牌一起結帳，系統依「商品額 × 促銷倍率」累加營業額，達標即過關：</p>
+          <ul class="tutorial-list">
+            <li><strong>全店豪華大禮包</strong>：食物 + 飲品 + 商品 + 贈品（×5.0）</li>
+            <li><strong>活動限定特餐</strong>：食物 + 贈品（×3.5）</li>
+            <li><strong>箱購大單</strong>：3 張以上同分類商品（×3.0）</li>
+            <li><strong>超值套餐</strong>：食物 + 飲品（×2.5）</li>
+          </ul>
+        </div>
+
+        <div class="tutorial-step">
+          <h3>2. 禮券、贈品與萬能卡</h3>
+          <p><strong>禮券</strong>可綁定手牌「永久漲價」；<strong>贈品</strong>貼在手牌上當輪觸發高倍率。</p>
+          <p>商店低機率刷出限量 2 張的 <strong>🃏 全能百搭體驗組</strong>，同時具備食/飲/商三種身分，專救爛牌！</p>
+        </div>
+
+        <div class="tutorial-step">
+          <h3>3. 海報排陣型 & 燒錢雙面刃</h3>
+          <p>海報牆可按 <strong>◀ / ▶</strong> 調整順序！把主力海報夾在「左翼/右翼聯動看板」中間可觸發最高 <strong>3 重連擊</strong>（兩張複製海報互指則無效空白）。</p>
+          <p>部分強效詞條會<strong>消耗現金啟動</strong>，結帳前會即時預告扣款，沒錢則自動熄火。</p>
+        </div>
+
+        <div class="tutorial-step">
+          <h3>4. 經濟新聞 & 準備金利息</h3>
+          <p>每存 <strong>$5 過關領 $1 利息</strong>（上限 $5）。</p>
+          <p>每 <strong>3 關</strong>更換一次市場檔期，第 4 關起高機率遇到削價競爭等悲劇，記得看過關財經預告，買<strong>公關保險海報</strong>或抽<strong>🛡️抗風險</strong>詞條避險！</p>
+        </div>
+      </div>
+
+      <button id="btn-close-tutorial" class="btn-primary btn-block">我懂了，準備開張！</button>
+    </div>
+  </div>
+
+  <!-- 0B. 系統設定彈窗 -->
+  <div id="modal-settings" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <h2>⚙️ 系統設定</h2>
+
+      <div class="settings-list">
+        <label class="setting-row">
+          <div>
+            <strong>🔊 收銀機音效</strong>
+            <p class="setting-desc">開啟刷條碼升調連擊音與結帳提示音</p>
+          </div>
+          <input type="checkbox" id="opt-sound" class="toggle-switch" checked />
+        </label>
+
+        <label class="setting-row">
+          <div>
+            <strong>📊 啟用 Esc 老闆鍵</strong>
+            <p class="setting-desc">隨時按 Esc 一鍵切換為亮白 ERP 盤點報表並自動靜音</p>
+          </div>
+          <input type="checkbox" id="opt-boss-esc" class="toggle-switch" checked />
+        </label>
+
+        <div class="setting-row setting-danger">
+          <div>
+            <strong>🗑️ 清除本機存檔</strong>
+            <p class="setting-desc">刪除目前的關卡進度與牌組紀錄（無法復原）</p>
+          </div>
+          <button id="btn-settings-clear-save" class="btn-danger-outline" style="padding: 6px 12px; font-size: 0.85rem;">
+            清除存檔
+          </button>
+        </div>
+      </div>
+
+      <button id="btn-close-settings" class="btn-secondary btn-block">關閉設定</button>
+    </div>
+  </div>
 
   <!-- 1. 過關結算與下期經濟新聞預告 -->
   <div id="modal-round-clear" class="modal-backdrop hidden">
     <div class="modal-card">
       <h2>🎉 營業達標！下班結算</h2>
-      <div id="ui-salary-breakdown" class="salary-list">
-        <!-- 底薪 + 剩餘結帳獎金 + 營運準備金利息 -->
-      </div>
+      <div id="ui-salary-breakdown" class="salary-list"></div>
       <div class="forecast-box">
         <div class="forecast-title">📺 財經新聞搶先預告</div>
         <p id="ui-next-news-preview">下一檔期市場動態分析中...</p>
@@ -185,13 +293,11 @@
         </div>
       </div>
 
-      <!-- 累進限量高級卡包區 -->
       <section class="shop-section">
         <h3>🎁 高級批發卡包 <small>每晚各限購 3 包，越買越貴（內含隨機詞條）</small></h3>
         <div id="shop-packs" class="shop-grid"></div>
       </section>
 
-      <!-- 單品、海報與促銷貨架 -->
       <section class="shop-section">
         <div class="shop-section-head">
           <h3>🛍️ 今日批發特惠</h3>
@@ -234,7 +340,10 @@
     <div class="modal-card">
       <h2>📉 門市業績未達標</h2>
       <p id="ui-gameover-summary">本次撐到了第 1 關。</p>
-      <button id="btn-restart" class="btn-primary btn-block">重新開張營業</button>
+      <div style="display:flex;gap:10px;">
+        <button id="btn-gameover-home" class="btn-outline" style="flex:1;">返回首頁</button>
+        <button id="btn-restart" class="btn-primary" style="flex:2;">重新開張營業</button>
+      </div>
     </div>
   </div>
 
