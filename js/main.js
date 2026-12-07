@@ -2,18 +2,29 @@ import { loadGameData } from './loader.js';
 import { audio } from './audio.js';
 import {
   createInitialState,
+  normalizeState,
   startStageDeck,
   drawToHand,
+  getStageLimits,
   getOccupiedPosterSlots,
+  canAfford,
   saveState,
   loadState,
   clearSave
 } from './state.js';
-import { calculateCheckout } from './engine_poster.js';
+import {
+  calculateCheckout,
+  runStageStartPosterHooks,
+  runStageClearPosterHooks,
+  onCardAddedToDeck,
+  onPromoUsed
+} from './engine_poster.js';
 import {
   calcRoundClearSalary,
   prepareNextPeriodNews,
   getPackPrice,
+  getSinglePrice,
+  getRemoveCardCost,
   initShopForEvening,
   generateShopSingles,
   generatePackChoices
@@ -22,7 +33,8 @@ import {
   renderAll,
   renderShopModal,
   renderPackModal,
-  renderDeckModal
+  renderDeckModal,
+  showToast
 } from './ui_render.js';
 
 const SETTINGS_KEY = 'crazy_store_posx_settings_v1';
@@ -104,7 +116,7 @@ function showHomeScreen() {
 }
 
 function enterGameScreen(loadedState) {
-  state = loadedState;
+  state = normalizeState(loadedState, db);
   uiState.view = 'game';
   uiState.activePromoUid = null;
 
@@ -112,7 +124,6 @@ function enterGameScreen(loadedState) {
   document.getElementById('app').classList.remove('hidden');
   hideAllGameModals();
 
-  // 若存檔時剛好停在過關或打烊商店，平滑還原對應畫面不卡死
   if (state.phase === 'clear') {
     state.phase = 'shop';
     initShopForEvening(state, db);
@@ -151,6 +162,7 @@ const handlers = {
         }
         state.promos.splice(promoIdx, 1);
         uiState.activePromoUid = null;
+        onPromoUsed(state);
         audio.playCashRegister();
         syncUI();
       }
@@ -192,32 +204,41 @@ const handlers = {
     state.money += sellPrice;
     audio.playCashRegister();
     syncUI();
+    if (state.phase === 'shop') {
+      renderShopModal(state, db, handlers);
+    }
   },
 
   onBuySingle(shopUid) {
     const item = state.shop.singles.find(s => s.uid === shopUid);
-    if (!item || item.sold || state.money < item.price) return;
+    if (!item || item.sold) return;
+    const price = getSinglePrice(item, state);
+    if (!canAfford(state, price)) return;
 
     if (item.kind === 'poster') {
       const isFree = item.data.traits?.some(t => t.effect === 'free_slot');
       if (!isFree && getOccupiedPosterSlots(state) >= db.config.maxPosterSlots) {
         audio.playError();
-        alert('海報牆已滿！請先轉賣一張舊海報，或抽自帶「免佔格」詞條的海報。');
+        showToast('海報牆已滿！請先轉賣一張舊海報，或抽免佔格海報。', 'bad');
         return;
       }
       state.posters.push(item.data);
+      if (item.data.effectType === 'free_first_reroll') {
+        state.shop.freeRerollAvailable = true;
+      }
     } else if (item.kind === 'promo') {
       if (state.promos.length >= db.config.maxPromoSlots) {
         audio.playError();
-        alert('促銷卡槽已滿（上限 3 張）！');
+        showToast('促銷卡槽已滿（上限 3 張）！', 'bad');
         return;
       }
       state.promos.push(item.data);
     } else if (item.kind === 'product') {
       state.masterDeck.push(item.data);
+      onCardAddedToDeck(state);
     }
 
-    state.money -= item.price;
+    state.money -= price;
     item.sold = true;
     audio.playCashRegister();
     syncUI();
@@ -229,7 +250,7 @@ const handlers = {
     const packCfg = cfg.packs[packKey];
     const bought = state.packPeriod?.bought?.[packKey] || 0;
     const price = getPackPrice(packKey, state, cfg);
-    if (bought >= packCfg.limitPerPeriod || state.money < price) return;
+    if (bought >= packCfg.limitPerPeriod || !canAfford(state, price)) return;
 
     state.money -= price;
     state.packPeriod.bought[packKey] = bought + 1;
@@ -248,21 +269,17 @@ const handlers = {
         const isFree = picked.item.traits?.some(t => t.effect === 'free_slot');
         if (!isFree && getOccupiedPosterSlots(state) >= cfg.maxPosterSlots) {
           audio.playError();
-          alert('海報牆已滿（這張沒有免佔格詞條），請改選其他海報或放棄領取。');
+          showToast('海報牆已滿（此海報無免佔格詞條），請改選其他海報或放棄領取。', 'bad');
           return;
         }
         state.posters.push(picked.item);
+        if (picked.item.effectType === 'free_first_reroll') {
+          state.shop.freeRerollAvailable = true;
+        }
       } else {
         state.masterDeck.push(picked.item);
+        onCardAddedToDeck(state);
       }
-
-      audio.playClear();
-      hideModal('modal-pack');
-      syncUI();
-      renderShopModal(state, db, handlers);
-    });
-    showModal('modal-pack');
-  }
 
       audio.playClear();
       hideModal('modal-pack');
@@ -289,7 +306,14 @@ function handleCheckout() {
   chipsEl.classList.add('score-pop');
   multEl.classList.add('score-pop');
 
+  if (result.forceZeroScore) {
+    showToast('⚠️ 一鼓作氣第 2 刀力竭，本筆得分歸 0！', 'bad');
+  } else if (result.mult >= 50) {
+    showToast(`🔥 瘋狂結算！×${result.mult} 轟出 $${result.total}！`, 'good');
+  }
+
   state.score += result.total;
+  state.handsPlayed = (state.handsPlayed || 0) + 1;
   state.handsLeft -= 1;
 
   const usedSet = new Set(state.selectedUids);
@@ -309,6 +333,17 @@ function handleCheckout() {
   if (state.score >= state.targetScore) {
     handleStageClear();
   } else if (state.handsLeft <= 0) {
+    // 檢查【總部緊急紓困金】保命海報
+    const bailoutIdx = state.posters.findIndex(
+      p => p.effectType === 'bailout_save' && state.score >= state.targetScore * (p.minRatio || 0.25)
+    );
+    if (bailoutIdx !== -1) {
+      const usedBailout = state.posters.splice(bailoutIdx, 1)[0];
+      showToast(`🚑 觸發【${usedBailout.name}】強制過關並消耗此海報！`, 'good');
+      handleStageClear(true);
+      return;
+    }
+
     state.phase = 'gameover';
     document.getElementById('ui-gameover-summary').textContent =
       `本次營運止步於第 ${state.stage} 關（業績 $${state.score} / 目標 $${state.targetScore}）。`;
@@ -316,7 +351,7 @@ function handleCheckout() {
     syncUI();
     showModal('modal-gameover');
   } else {
-    drawToHand(state, db.config.handSize);
+    drawToHand(state, getStageLimits(state, db.config).handSize);
     syncUI();
   }
 }
@@ -337,26 +372,42 @@ function handleRestock() {
   state.hand = keep;
   state.selectedUids = [];
   state.discardsLeft -= 1;
+  state.discardsUsed = (state.discardsUsed || 0) + 1;
   uiState.activePromoUid = null;
 
-  drawToHand(state, db.config.handSize);
+  drawToHand(state, getStageLimits(state, db.config).handSize);
   audio.playClick();
   syncUI();
 }
 
-function handleStageClear() {
+function handleStageClear(viaBailout = false) {
   state.phase = 'clear';
   audio.playClear();
 
   const salary = calcRoundClearSalary(state, db.config);
   state.money += salary.total;
 
+  // 結算退燒類海報（如網紅打卡熱潮）
+  const clearNotices = runStageClearPosterHooks(state);
+  if (clearNotices.length > 0 && !viaBailout) {
+    showToast(clearNotices[0], 'info');
+  }
+
   const forecast = prepareNextPeriodNews(state, db);
 
+  const zeroRow = salary.zeroDiscardBonus > 0
+    ? `<div style="display:flex;justify-content:space-between;color:#0284c7;"><span>♻️ 零報廢模範店獎金</span><strong>+$${salary.zeroDiscardBonus}</strong></div>`
+    : '';
+  const bailoutRow = viaBailout
+    ? `<div style="color:#d97706;font-size:0.84rem;font-weight:700;">🚑 本關已啟動總部緊急紓困保命過關</div>`
+    : '';
+
   document.getElementById('ui-salary-breakdown').innerHTML = `
+    ${bailoutRow}
     <div style="display:flex;justify-content:space-between;"><span>本班次底薪</span><strong>+$${salary.base}</strong></div>
     <div style="display:flex;justify-content:space-between;"><span>剩餘結帳次數獎金 (${state.handsLeft} 次)</span><strong>+$${salary.handBonus}</strong></div>
-    <div style="display:flex;justify-content:space-between;color:#10b981;"><span>營運準備金利息 (每 $5 給 $1，上限 $5)</span><strong>+$${salary.interest}</strong></div>
+    <div style="display:flex;justify-content:space-between;color:#10b981;"><span>營運準備金利息</span><strong>+$${salary.interest}</strong></div>
+    ${zeroRow}
     <hr style="border:none;border-top:1px solid #e2e8f0;margin:4px 0;">
     <div style="display:flex;justify-content:space-between;font-size:1.1rem;"><span>總計入帳</span><strong style="color:#ea580c;">+$${salary.total}</strong></div>
   `;
@@ -498,9 +549,17 @@ function bindEvents() {
   };
 
   document.getElementById('btn-shop-reroll').onclick = () => {
-    if (state.money < state.shop.rerollCost) return;
-    state.money -= state.shop.rerollCost;
-    state.shop.rerollCost += 1;
+    const isFree = !!state.shop.freeRerollAvailable;
+    const cost = isFree ? 0 : state.shop.rerollCost;
+    if (!canAfford(state, cost)) return;
+
+    if (isFree) {
+      state.shop.freeRerollAvailable = false;
+    } else {
+      state.money -= cost;
+      state.shop.rerollCost += 1;
+    }
+
     state.shop.singles = generateShopSingles(state, db);
     audio.playClick();
     syncUI();
@@ -508,8 +567,8 @@ function bindEvents() {
   };
 
   document.getElementById('btn-remove-card').onclick = () => {
-    const cost = db.config.removeCardCost;
-    if (state.shop.removeUsed || state.money < cost || state.masterDeck.length <= 5) return;
+    const cost = getRemoveCardCost(state, db.config);
+    if (state.shop.removeUsed || !canAfford(state, cost) || state.masterDeck.length <= 5) return;
     renderDeckModal(state, db, true, cardUid => {
       const idx = state.masterDeck.findIndex(c => c.uid === cardUid);
       if (idx !== -1) {
@@ -534,10 +593,17 @@ function bindEvents() {
       state.currentNews = state.nextNews;
       state.nextNews = null;
     }
+
+    // 開門營業前觸發【惡意併購公告】等開場海報鉤子
+    const startNotices = runStageStartPosterHooks(state);
     state.phase = 'playing';
     startStageDeck(state, db.config);
     audio.playClick();
     syncUI();
+
+    if (startNotices.length > 0) {
+      showToast(startNotices[0], 'info');
+    }
   };
 
   document.getElementById('btn-restart').onclick = () => {
