@@ -1,0 +1,53 @@
+{
+  "initialMoney": 10,
+  "baseClearReward": 5,
+  "rewardPerRemainingHand": 1,
+  "interestStep": 5,
+  "maxInterest": 5,
+  "handSize": 8,
+  "maxSelect": 5,
+  "handsPerStage": 4,
+  "discardsPerStage": 3,
+  "maxPosterSlots": 5,
+  "maxPromoSlots": 3,
+  "maxWildcards": 2,
+  "periodLength": 3,
+  "baseTragedyChance": 0.7,
+  "minTragedyChance": 0.1,
+  "rerollBaseCost": 3,
+  "removeCardCost": 4,
+  "stageTargetFormula": {
+    "base": 280,
+    "growthRate": 1.42
+  },
+  "packs": {
+    "product": {
+      "id": "pack_product",
+      "name": "高級商品進貨包",
+      "icon": "📦",
+      "basePrice": 6,
+      "priceIncrement": 4,
+      "limitPerShop": 3,
+      "choices": 3,
+      "desc": "3 選 1 進貨商品，必定附帶 1 個隨機詞條（低機率出現限量萬能卡）。"
+    },
+    "poster": {
+      "id": "pack_poster",
+      "name": "高級海報組合包",
+      "icon": "🖼️",
+      "basePrice": 8,
+      "priceIncrement": 4,
+      "limitPerShop": 3,
+      "choices": 3,
+      "desc": "3 選 1 店內海報，必定附帶 1 個隨機詞條（有機會開出免佔格）。"
+    }
+  },
+  "combos": [
+    { "id": "grand_bundle", "name": "全店豪華大禮包", "baseChips": 80, "baseMult": 5.0, "desc": "同時包含 食物 + 飲品 + 商品 + 贈品" },
+    { "id": "event_meal", "name": "活動限定特餐", "baseChips": 45, "baseMult": 3.5, "desc": "食物 + 贈品（含飲品時更強）" },
+    { "id": "bulk_order", "name": "箱購大單", "baseChips": 40, "baseMult": 3.0, "desc": "3 張以上相同分類商品" },
+    { "id": "value_meal", "name": "超值套餐", "baseChips": 30, "baseMult": 2.5, "desc": "食物 + 飲品" },
+    { "id": "drink_addon", "name": "銅板加購", "baseChips": 15, "baseMult": 1.5, "desc": "飲品 + 任意其他卡片" },
+    { "id": "single", "name": "單品零買", "baseChips": 0, "baseMult": 1.0, "desc": "無特定組合，依商品總價結算" }
+  ]
+}
