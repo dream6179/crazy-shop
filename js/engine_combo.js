@@ -1,5 +1,10 @@
+const BASIC_CATS = ['food', 'drink', 'goods'];
+
 export function cardHasCategory(card, category) {
   if (card.category === category) return true;
+  if (BASIC_CATS.includes(category) && card.traits?.some(t => t.effect === 'counts_as_all')) {
+    return true;
+  }
   return Array.isArray(card.countsAs) && card.countsAs.includes(category);
 }
 
@@ -28,7 +33,7 @@ export function evaluateCombo(selectedCards, config) {
     if (cardHasCategory(c, 'goods')) goodsCount++;
   }
 
-  // 1. 全店豪華大禮包：同時含 食物 + 飲品 + 商品 + 贈品（且至少出 2 張卡，避免單靠一張萬能卡+贈品直接觸發）
+  // 1. 全店豪華大禮包：同時含 食物 + 飲品 + 商品 + 贈品（至少出 2 張卡）
   if (count >= 2 && foodCount > 0 && drinkCount > 0 && goodsCount > 0 && hasGift) {
     return comboMap.get('grand_bundle');
   }
@@ -38,7 +43,7 @@ export function evaluateCombo(selectedCards, config) {
     return comboMap.get('event_meal');
   }
 
-  // 3. 箱購大單：3 張以上同分類（萬能卡可補任何一類的張數）
+  // 3. 箱購大單：3 張以上同分類
   if (foodCount >= 3 || drinkCount >= 3 || goodsCount >= 3) {
     return comboMap.get('bulk_order');
   }
