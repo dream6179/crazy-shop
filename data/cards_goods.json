@@ -1,0 +1,62 @@
+[
+  {
+    "id": "goods_tissue",
+    "name": "抽取式衛生紙",
+    "icon": "🧻",
+    "category": "goods",
+    "basePrice": 45,
+    "shopPrice": 4,
+    "starterCount": 3,
+    "unlockStage": 1,
+    "rarity": "common",
+    "desc": "家家戶戶必備，很容易湊成箱購大單。"
+  },
+  {
+    "id": "goods_raincoat",
+    "name": "輕便急用雨衣",
+    "icon": "🧥",
+    "category": "goods",
+    "basePrice": 50,
+    "shopPrice": 5,
+    "starterCount": 2,
+    "unlockStage": 1,
+    "rarity": "common",
+    "desc": "下雨天就翻倍熱賣的剛需日用品。"
+  },
+  {
+    "id": "goods_cable",
+    "name": "快充編織傳輸線",
+    "icon": "🔌",
+    "category": "goods",
+    "basePrice": 85,
+    "shopPrice": 7,
+    "starterCount": 0,
+    "unlockStage": 1,
+    "rarity": "uncommon",
+    "desc": "3C 急救小物，單件利潤相當漂亮。"
+  },
+  {
+    "id": "goods_blindbox",
+    "name": "限量聯名盲盒",
+    "icon": "🎁",
+    "category": "goods",
+    "basePrice": 120,
+    "shopPrice": 9,
+    "starterCount": 0,
+    "unlockStage": 2,
+    "rarity": "rare",
+    "desc": "收藏家搶破頭的高單價周邊商品。"
+  },
+  {
+    "id": "goods_powerbank",
+    "name": "怪獸級行動電源",
+    "icon": "🔋",
+    "category": "goods",
+    "basePrice": 165,
+    "shopPrice": 12,
+    "starterCount": 0,
+    "unlockStage": 4,
+    "rarity": "epic",
+    "desc": "高瓦數旗艦周邊，單刷一件就能撐起客單價。"
+  }
+]
