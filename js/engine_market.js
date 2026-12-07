@@ -6,6 +6,20 @@ import {
   calcTragedyChance
 } from './state.js';
 
+const HIGH_RARITIES = ['rare', 'epic', 'legendary'];
+
+const CHEAP_PRODUCT_THEMES = [
+  { id: 'food', label: '熟食特賣主題', category: 'food' },
+  { id: 'drink', label: '飲品暢飲主題', category: 'drink' },
+  { id: 'goods', label: '百貨清倉主題', category: 'goods' }
+];
+
+const CHEAP_POSTER_THEMES = [
+  { id: 'basic', label: '基礎營運主題', types: ['per_category_mult', 'per_category_chips', 'combo_mult'] },
+  { id: 'risk', label: '公關避險主題', types: ['risk_and_chips', 'risk_and_mult'] },
+  { id: 'tactical', label: '聯動與廣告主題', types: ['copy_left', 'copy_right', 'burn_mult_mul', 'burn_category_chips'] }
+];
+
 function pickRandom(arr) {
   return arr[Math.floor(Math.random() * arr.length)];
 }
@@ -31,13 +45,13 @@ export function prepareNextPeriodNews(state, db) {
   const cfg = db.config;
   const nextStage = state.stage + 1;
 
-  // 若尚未到換檔期（每 3 關換一次），延續當前新聞
   if (state.stage % cfg.periodLength !== 0) {
     state.nextNews = null;
+    const remain = cfg.periodLength - (state.stage % cfg.periodLength);
     return {
       isChanging: false,
-      remainStages: cfg.periodLength - (state.stage % cfg.periodLength),
-      previewText: `目前檔期「${state.currentNews.title}」仍將持續 ${cfg.periodLength - (state.stage % cfg.periodLength)} 關。`
+      remainStages: remain,
+      previewText: `目前檔期「${state.currentNews.title}」仍將持續 ${remain} 關。`
     };
   }
 
@@ -61,20 +75,71 @@ export function prepareNextPeriodNews(state, db) {
   };
 }
 
-// 取得高級卡包當晚累進價格
-export function getPackPrice(packType, state, cfg) {
-  const packCfg = cfg.packs[packType];
-  const bought = state.shop.packBought[packType] || 0;
-  return packCfg.basePrice + bought * packCfg.priceIncrement;
+// 確保「3 關一週期」的卡包庫存與便宜包隨機主題（週期內進商店不重置）
+export function ensurePeriodPacks(state, db) {
+  const cfg = db.config;
+  const periodIndex = Math.floor((state.stage - 1) / cfg.periodLength);
+
+  if (!state.packPeriod || state.packPeriod.periodIndex !== periodIndex) {
+    state.packPeriod = {
+      periodIndex,
+      bought: {
+        product_premium: 0,
+        product_cheap: 0,
+        poster_premium: 0,
+        poster_cheap: 0
+      },
+      cheapRoll: {
+        product: {
+          theme: pickRandom(CHEAP_PRODUCT_THEMES),
+          choices: Math.random() < 0.5 ? 2 : 4
+        },
+        poster: {
+          theme: pickRandom(CHEAP_POSTER_THEMES),
+          choices: Math.random() < 0.5 ? 2 : 4
+        }
+      }
+    };
+  }
+  return state.packPeriod;
 }
 
-// 生成今日批發特惠單品貨架（4 格：海報 + 商品/萬能卡 + 促銷券 + 隨機特惠）
+export function getPackPrice(packKey, state, cfg) {
+  const packCfg = cfg.packs[packKey];
+  const bought = state.packPeriod?.bought?.[packKey] || 0;
+  return packCfg.basePrice + bought * (packCfg.priceIncrement || 0);
+}
+
+// 取得卡包顯示資訊（便宜包動態帶入本週期的隨機主題與 2/4 選 1）
+export function getPackDisplayMeta(packKey, state, cfg) {
+  const packCfg = cfg.packs[packKey];
+  if (packCfg.tier === 'cheap') {
+    const roll = state.packPeriod?.cheapRoll?.[packCfg.kind];
+    const themeLabel = roll?.theme?.label || '隨機主題';
+    const choices = roll?.choices || 2;
+    return {
+      ...packCfg,
+      displayName: `${packCfg.name}`,
+      tagText: `🎲 ${themeLabel}・${choices} 選 1`,
+      choices,
+      theme: roll?.theme
+    };
+  }
+  return {
+    ...packCfg,
+    displayName: packCfg.name,
+    tagText: `⭐ 高級精選・${packCfg.choices} 選 1`,
+    choices: packCfg.choices,
+    theme: null
+  };
+}
+
+// 生成今日批發特惠單品貨架
 export function generateShopSingles(state, db) {
   const cfg = db.config;
   const unlockedProducts = db.allProducts.filter(p => (p.unlockStage || 1) <= state.stage);
   const items = [];
 
-  // 1. 精選海報
   const pTemplate = pickRandom(db.posters);
   items.push({
     uid: uid('shop'),
@@ -84,7 +149,6 @@ export function generateShopSingles(state, db) {
     data: createPosterInstance(pTemplate, [])
   });
 
-  // 2. 精選商品（低機率出現限量萬能卡）
   const canSpawnWild = getWildcardCount(state, db.special.wildcard.id) < cfg.maxWildcards;
   const spawnWild = canSpawnWild && Math.random() < 0.14;
   const prodTemplate = spawnWild ? db.special.wildcard : pickRandom(unlockedProducts);
@@ -96,7 +160,6 @@ export function generateShopSingles(state, db) {
     data: createCardInstance(prodTemplate, [])
   });
 
-  // 3. 促銷禮券 / 贈品
   const promo1 = pickRandom(db.special.promos);
   items.push({
     uid: uid('shop'),
@@ -106,7 +169,6 @@ export function generateShopSingles(state, db) {
     data: { uid: uid('promo'), ...promo1 }
   });
 
-  // 4. 第二張促銷券或特惠海報
   if (Math.random() < 0.5) {
     const promo2 = pickRandom(db.special.promos);
     items.push({
@@ -131,16 +193,37 @@ export function generateShopSingles(state, db) {
 }
 
 export function initShopForEvening(state, db) {
+  ensurePeriodPacks(state, db);
   state.shop = {
     singles: generateShopSingles(state, db),
-    packBought: { product: 0, poster: 0 },
     rerollCost: db.config.rerollBaseCost,
     removeUsed: false
   };
 }
 
-// 隨機抽取 1~2 個不重複詞條
-function rollTraits(traitPool, secondChance = 0.25) {
+// 依據商品稀有度過濾詞條（只有 rare / epic / legendary 高級卡才抽得到倍率詞條）
+function rollCardTraits(cardTemplate, allCardTraits, guaranteed = true, secondChance = 0.25) {
+  const isHigh = HIGH_RARITIES.includes(cardTemplate.rarity);
+  const pool = isHigh
+    ? allCardTraits
+    : allCardTraits.filter(t => !t.highRarityOnly);
+
+  if (pool.length === 0) return [];
+  if (!guaranteed && Math.random() > 0.4) return [];
+
+  const first = pickRandom(pool);
+  const list = [{ ...first }];
+  if (pool.length > 1 && Math.random() < secondChance) {
+    const others = pool.filter(t => t.id !== first.id);
+    list.push({ ...pickRandom(others) });
+  }
+  return list;
+}
+
+function rollPosterTraits(traitPool, guaranteed = true, secondChance = 0.22) {
+  if (traitPool.length === 0) return [];
+  if (!guaranteed && Math.random() > 0.35) return [];
+
   const first = pickRandom(traitPool);
   const list = [{ ...first }];
   if (traitPool.length > 1 && Math.random() < secondChance) {
@@ -150,37 +233,52 @@ function rollTraits(traitPool, secondChance = 0.25) {
   return list;
 }
 
-// 開啟高級卡包，回傳 3 選 1 選項
-export function generatePackChoices(packType, state, db) {
+// 開啟卡包（支援貴/便宜 × 商品/海報，以及 2/3/4 選 1）
+export function generatePackChoices(packKey, state, db) {
   const cfg = db.config;
-  const count = cfg.packs[packType].choices || 3;
+  const meta = getPackDisplayMeta(packKey, state, cfg);
+  const count = meta.choices;
+  const isPremium = meta.tier === 'premium';
   const choices = [];
 
-  if (packType === 'product') {
-    const unlocked = db.allProducts.filter(p => (p.unlockStage || 1) <= state.stage);
-    const canWild = getWildcardCount(state, db.special.wildcard.id) < cfg.maxWildcards;
+  if (meta.kind === 'product') {
+    let unlocked = db.allProducts.filter(p => (p.unlockStage || 1) <= state.stage);
+    if (!isPremium && meta.theme?.category) {
+      const themed = unlocked.filter(p => p.category === meta.theme.category);
+      if (themed.length > 0) unlocked = themed;
+    }
+
+    const highPool = unlocked.filter(p => HIGH_RARITIES.includes(p.rarity));
+    const canWild = isPremium && getWildcardCount(state, db.special.wildcard.id) < cfg.maxWildcards;
     let wildIncluded = false;
 
     for (let i = 0; i < count; i++) {
       let tpl;
-      if (canWild && !wildIncluded && Math.random() < 0.12) {
+      if (canWild && !wildIncluded && Math.random() < 0.14) {
         tpl = db.special.wildcard;
         wildIncluded = true;
+      } else if (isPremium && highPool.length > 0 && Math.random() < 0.55) {
+        // 高級包提高抽到高級卡（可帶倍率詞條）的機率
+        tpl = pickRandom(highPool);
       } else {
         tpl = pickRandom(unlocked);
       }
-      const traits = rollTraits(db.traits.cardTraits, 0.28);
+      const traits = rollCardTraits(tpl, db.traits.cardTraits, isPremium, isPremium ? 0.28 : 0);
       choices.push({
         kind: 'product',
         item: createCardInstance(tpl, traits)
       });
     }
   } else {
-    const pool = [...db.posters];
+    let pool = [...db.posters];
+    if (!isPremium && meta.theme?.types) {
+      const themed = pool.filter(p => meta.theme.types.includes(p.effectType));
+      if (themed.length > 0) pool = themed;
+    }
+
     for (let i = 0; i < count; i++) {
-      const idx = Math.floor(Math.random() * pool.length);
-      const tpl = pool.splice(idx, 1)[0] || pickRandom(db.posters);
-      const traits = rollTraits(db.traits.posterTraits, 0.22);
+      const tpl = pickRandom(pool);
+      const traits = rollPosterTraits(db.traits.posterTraits, isPremium, isPremium ? 0.22 : 0);
       choices.push({
         kind: 'poster',
         item: createPosterInstance(tpl, traits)
@@ -188,5 +286,5 @@ export function generatePackChoices(packType, state, db) {
     }
   }
 
-  return choices;
+  return { meta, choices };
 }
