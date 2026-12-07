@@ -1,0 +1,158 @@
+:root {
+  /* 基礎明亮底色與表面 */
+  --bg-main: #f1f5f9;
+  --bg-panel: #ffffff;
+  --bg-subtle: #f8fafc;
+  --border-light: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  /* 文字階層 */
+  --text-main: #0f172a;
+  --text-sub: #475569;
+  --text-muted: #94a3b8;
+
+  /* 品牌與互動主色（明亮橘 × 清爽藍） */
+  --primary: #f97316;
+  --primary-hover: #ea580c;
+  --primary-soft: #ffedd5;
+  --accent-blue: #0284c7;
+  --accent-blue-soft: #e0f2fe;
+
+  /* 狀態語意色 */
+  --good: #10b981;
+  --good-soft: #d1fae5;
+  --bad: #ef4444;
+  --bad-soft: #fee2e2;
+  --warn: #d97706;
+  --warn-soft: #fef3c7;
+
+  /* 商品分類專屬色 */
+  --cat-food: #f59e0b;
+  --cat-food-bg: #fffbeb;
+  --cat-drink: #0ea5e9;
+  --cat-drink-bg: #f0f9ff;
+  --cat-goods: #6366f1;
+  --cat-goods-bg: #eef2ff;
+  --cat-wild: #a855f7;
+  --cat-wild-bg: linear-gradient(135deg, #fdf4ff 0%, #eff6ff 50%, #fefce8 100%);
+
+  /* 圓角與陰影 */
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 8px 20px rgba(15, 23, 42, 0.08);
+  --shadow-card-hover: 0 12px 24px rgba(249, 115, 22, 0.18);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+  background-color: var(--bg-main);
+  color: var(--text-main);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* 通用按鈕系統 */
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  transition: transform 0.12s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: #ffffff;
+  padding: 10px 20px;
+  box-shadow: 0 4px 12px rgba(249, 115, 22, 0.28);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.btn-secondary {
+  background: var(--accent-blue-soft);
+  color: var(--accent-blue);
+  padding: 10px 20px;
+}
+.btn-secondary:hover:not(:disabled) {
+  background: #bae6fd;
+}
+
+.btn-outline {
+  background: #ffffff;
+  color: var(--text-main);
+  border: 1.5px solid var(--border-strong);
+  padding: 7px 14px;
+}
+.btn-outline:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.btn-danger-outline {
+  background: #ffffff;
+  color: var(--bad);
+  border: 1.5px solid #fca5a5;
+  padding: 10px 16px;
+}
+.btn-danger-outline:hover:not(:disabled) {
+  background: var(--bad-soft);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-sub);
+  padding: 6px 10px;
+  font-size: 0.85rem;
+}
+.btn-ghost:hover:not(:disabled) {
+  background: var(--bg-main);
+  color: var(--text-main);
+}
+
+.btn-lg {
+  padding: 12px 28px;
+  font-size: 1rem;
+  border-radius: 12px;
+}
+
+.btn-block {
+  width: 100%;
+  padding: 12px;
+  font-size: 1rem;
+}
+
+/* 數字彈跳動畫（結算算分時用） */
+@keyframes popScore {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.22); }
+  100% { transform: scale(1); }
+}
+
+.score-pop {
+  animation: popScore 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
