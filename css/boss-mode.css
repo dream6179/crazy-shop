@@ -1,0 +1,68 @@
+/* 刻意採用極度樸素的亮白企業 ERP 風格，按 Esc 瞬間無縫偽裝且不閃屏 */
+.boss-overlay {
+  position: fixed;
+  inset: 0;
+  background: #f3f4f6;
+  z-index: 9999;
+  padding: 24px;
+  font-family: "Segoe UI", "Microsoft JhengHei", sans-serif;
+  color: #1f2937;
+  overflow: auto;
+}
+
+.erp-window {
+  max-width: 1080px;
+  margin: 0 auto;
+  background: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 4px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+.erp-header {
+  background: #e5e7eb;
+  border-bottom: 1px solid #d1d5db;
+  padding: 10px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #374151;
+}
+
+.erp-close {
+  background: #ffffff;
+  border: 1px solid #9ca3af;
+  color: #374151;
+  padding: 4px 10px;
+  font-size: 0.8rem;
+  border-radius: 3px;
+}
+
+.erp-close:hover {
+  background: #f9fafb;
+}
+
+.erp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.88rem;
+}
+
+.erp-table th,
+.erp-table td {
+  border: 1px solid #e5e7eb;
+  padding: 10px 14px;
+  text-align: left;
+}
+
+.erp-table th {
+  background: #f9fafb;
+  font-weight: 600;
+  color: #4b5563;
+}
+
+.erp-table tbody tr:nth-child(even) {
+  background: #fcfcfd;
+}
