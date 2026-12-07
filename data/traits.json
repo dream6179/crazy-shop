@@ -1,0 +1,104 @@
+{
+  "cardTraits": [
+    {
+      "id": "trait_cashback",
+      "name": "回饋金",
+      "badge": "🪙+1金",
+      "style": "normal",
+      "effect": "gain_gold",
+      "value": 1,
+      "desc": "每次刷條碼結帳時，直接賺取 +$1 金幣。"
+    },
+    {
+      "id": "trait_repeat",
+      "name": "回頭客",
+      "badge": "📈+$5",
+      "style": "normal",
+      "effect": "grow_price",
+      "value": 5,
+      "desc": "每次結帳後，這張卡的基礎單價永久 +$5。"
+    },
+    {
+      "id": "trait_mini_mult",
+      "name": "熱銷標籤",
+      "badge": "✨+0.5倍",
+      "style": "normal",
+      "effect": "add_mult",
+      "value": 0.5,
+      "desc": "參與結帳時，額外提供 +0.5 促銷倍率。"
+    },
+    {
+      "id": "trait_anti_risk",
+      "name": "專利抗風險",
+      "badge": "🛡️抗風險",
+      "style": "shield",
+      "effect": "immune_bad_news",
+      "desc": "免疫所有負面經濟新聞，單價不會被削價歸零也不會被扣收益。"
+    },
+    {
+      "id": "trait_burn_retrigger",
+      "name": "買一送一倒貼",
+      "badge": "💸-$2連擊",
+      "style": "cost",
+      "effect": "burn_retrigger",
+      "goldCost": 2,
+      "desc": "【雙面刃】結帳時消耗 $2，讓這張商品額外重複結算 1 次（沒錢不啟動）。"
+    },
+    {
+      "id": "trait_burn_surge",
+      "name": "賠本搶市價",
+      "badge": "🔥-$3×1.6",
+      "style": "cost",
+      "effect": "burn_mult_mul",
+      "goldCost": 3,
+      "value": 1.6,
+      "desc": "【雙面刃】結帳時消耗 $3，本筆總倍率直接 ×1.6（沒錢不啟動）。"
+    }
+  ],
+  "posterTraits": [
+    {
+      "id": "ptrait_free_slot",
+      "name": "懸掛免佔位",
+      "badge": "📌免佔格",
+      "style": "shield",
+      "effect": "free_slot",
+      "desc": "這張海報不佔用 5 格海報牆上限！"
+    },
+    {
+      "id": "ptrait_pr",
+      "name": "公關護盾",
+      "badge": "🛡️-15%悲劇",
+      "style": "shield",
+      "effect": "risk_reduction",
+      "value": 0.15,
+      "desc": "額外降低下期悲劇新聞發生率 15%。"
+    },
+    {
+      "id": "ptrait_gold",
+      "name": "收銀小費罐",
+      "badge": "🪙+$1",
+      "style": "normal",
+      "effect": "gain_gold",
+      "value": 1,
+      "desc": "每筆結帳結束時額外 +$1 金幣。"
+    },
+    {
+      "id": "ptrait_chips",
+      "name": "加碼底價",
+      "badge": "➕$25",
+      "style": "normal",
+      "effect": "add_chips",
+      "value": 25,
+      "desc": "每筆結帳額外提供 +$25 商品額。"
+    },
+    {
+      "id": "ptrait_mult",
+      "name": "人氣加溫",
+      "badge": "🔥+1.0倍",
+      "style": "normal",
+      "effect": "add_mult",
+      "value": 1.0,
+      "desc": "每筆結帳額外提供 +1.0 促銷倍率。"
+    }
+  ]
+}
