@@ -21,25 +21,51 @@
     "growthRate": 1.6
   },
   "packs": {
-    "product": {
-      "id": "pack_product",
+    "product_premium": {
+      "id": "product_premium",
+      "tier": "premium",
+      "kind": "product",
       "name": "高級商品進貨包",
-      "icon": "📦",
-      "basePrice": 6,
-      "priceIncrement": 4,
-      "limitPerShop": 3,
-      "choices": 3,
-      "desc": "3 選 1 進貨商品，必定附帶 1 個隨機詞條（低機率出現限量萬能卡）。"
-    },
-    "poster": {
-      "id": "pack_poster",
-      "name": "高級海報組合包",
-      "icon": "🖼️",
+      "icon": "💎",
       "basePrice": 8,
       "priceIncrement": 4,
-      "limitPerShop": 3,
+      "limitPerPeriod": 2,
       "choices": 3,
-      "desc": "3 選 1 店內海報，必定附帶 1 個隨機詞條（有機會開出免佔格）。"
+      "desc": "3 選 1 高機率出高級商品，必帶詞條（高級卡可骰出倍率詞條與萬能卡）。"
+    },
+    "product_cheap": {
+      "id": "product_cheap",
+      "tier": "cheap",
+      "kind": "product",
+      "name": "特價主題商品包",
+      "icon": "🛒",
+      "basePrice": 4,
+      "priceIncrement": 0,
+      "limitPerPeriod": 1,
+      "desc": "每週期 1 包！隨機鎖定單一分類主題，隨機 2 選 1 或 4 選 1。"
+    },
+    "poster_premium": {
+      "id": "poster_premium",
+      "tier": "premium",
+      "kind": "poster",
+      "name": "高級海報組合包",
+      "icon": "🖼️",
+      "basePrice": 9,
+      "priceIncrement": 4,
+      "limitPerPeriod": 2,
+      "choices": 3,
+      "desc": "3 選 1 店內海報，必定附帶 1~2 個詞條（有機會開出免佔格）。"
+    },
+    "poster_cheap": {
+      "id": "poster_cheap",
+      "tier": "cheap",
+      "kind": "poster",
+      "name": "特價主題海報包",
+      "icon": "📰",
+      "basePrice": 5,
+      "priceIncrement": 0,
+      "limitPerPeriod": 1,
+      "desc": "每週期 1 包！隨機海報主題，隨機 2 選 1 或 4 選 1（低機率帶詞條）。"
     }
   },
   "combos": [
