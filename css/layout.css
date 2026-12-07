@@ -858,3 +858,279 @@
   cursor: pointer;
   flex-shrink: 0;
 }
+
+/* ================= 滿版一屏鎖定 (100dvh) ================= */
+html, body {
+  height: 100%;
+  overflow: hidden;
+}
+
+.home-screen {
+  height: 100dvh;
+  overflow-y: auto;
+}
+
+.app-shell {
+  height: 100dvh;
+  max-width: 1400px;
+  padding: 8px 12px;
+  gap: 8px;
+  overflow: hidden;
+  padding-left: max(12px, env(safe-area-inset-left));
+  padding-right: max(12px, env(safe-area-inset-right));
+}
+
+.topbar,
+.news-bar {
+  flex-shrink: 0;
+  padding: 6px 12px;
+}
+
+/* 主工作區：依比例鎖死在剩餘視窗高度內 */
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 0.9fr) auto minmax(0, 1.35fr);
+  gap: 8px;
+}
+
+.top-decks {
+  min-height: 0;
+  height: 100%;
+  gap: 8px;
+}
+
+.poster-panel,
+.promo-panel,
+.shelf-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 10px 12px;
+}
+
+.panel-header,
+.shelf-toolbar {
+  flex-shrink: 0;
+  margin-bottom: 6px;
+}
+
+.poster-wall,
+.promo-slots {
+  flex: 1;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding-bottom: 2px;
+}
+
+.register-panel {
+  padding: 10px 14px;
+}
+
+.progress-track {
+  height: 10px;
+  margin-bottom: 8px;
+}
+
+.calc-display {
+  padding: 8px 14px;
+}
+
+/* 手牌強制單排橫向陳列，絕不換行把結帳鈕擠出畫面 */
+.hand-container {
+  flex: 1;
+  min-height: 0;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: visible;
+  justify-content: safe center;
+  align-items: center;
+  padding: 16px 6px 4px;
+  gap: 8px;
+}
+
+.game-card {
+  flex: 0 0 118px;
+  min-height: 146px;
+  padding: 8px;
+}
+
+.action-bar {
+  flex-shrink: 0;
+  margin-top: 6px;
+}
+
+/* ================= 手機橫向 / 扁平視窗自動轉「左收銀＋右牌區」雙欄 ================= */
+@media (max-height: 620px) {
+  .app-shell {
+    padding: 5px 10px;
+    gap: 5px;
+    padding-left: max(10px, env(safe-area-inset-left));
+    padding-right: max(10px, env(safe-area-inset-right));
+  }
+
+  .topbar {
+    padding: 4px 10px;
+  }
+  .brand-title { font-size: 1rem; }
+  .pill { padding: 3px 10px; font-size: 0.8rem; }
+  .icon-btn { width: 30px; height: 30px; font-size: 0.88rem; }
+  .boss-btn { padding: 4px 9px; font-size: 0.76rem; }
+
+  .news-bar {
+    padding: 4px 10px;
+  }
+  .news-text {
+    font-size: 0.78rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .risk-meter { font-size: 0.72rem; padding: 2px 8px; }
+
+  /* 關鍵變形：左欄收銀機計分板，右欄上排海報/促銷、下排手牌 */
+  .workspace {
+    grid-template-columns: minmax(230px, 28%) 1fr;
+    grid-template-rows: minmax(0, 0.82fr) minmax(0, 1.38fr);
+    gap: 6px;
+  }
+
+  .register-panel {
+    grid-column: 1;
+    grid-row: 1 / 3;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 8px 10px;
+  }
+
+  .target-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    margin-bottom: 4px;
+  }
+  .target-info { font-size: 0.82rem; }
+  .target-info strong { font-size: 1rem; }
+  .counter-chip { font-size: 0.74rem; padding: 2px 8px; }
+
+  .calc-display {
+    flex: 1;
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+    gap: 6px;
+    padding: 8px;
+  }
+  .combo-name { font-size: 0.92rem; }
+  .formula-box { justify-content: center; gap: 6px; }
+  .formula-chips, .formula-mult { min-width: 74px; padding: 5px 8px; }
+  .formula-chips strong, .formula-mult strong { font-size: 1.05rem; }
+  .cost-warning { font-size: 0.74rem; padding: 4px 6px; }
+
+  .top-decks {
+    grid-column: 2;
+    grid-row: 1;
+    grid-template-columns: 1.7fr 1fr;
+  }
+
+  .shelf-panel {
+    grid-column: 2;
+    grid-row: 2;
+    padding: 6px 10px;
+  }
+
+  .panel-header h2, .shelf-title h2 { font-size: 0.85rem; }
+  .panel-hint { display: none; }
+
+  .poster-card, .promo-card {
+    min-width: 112px;
+    padding: 5px 7px;
+    font-size: 0.72rem;
+    gap: 3px;
+  }
+
+  .hand-container {
+    padding: 10px 4px 2px;
+    gap: 6px;
+  }
+
+  .game-card {
+    flex: 0 0 92px;
+    min-height: 114px;
+    padding: 5px 6px;
+    border-radius: 10px;
+  }
+  .game-card.selected { transform: translateY(-9px); }
+  .card-icon { font-size: 1.35rem; margin: 1px 0; }
+  .card-name { font-size: 0.74rem; }
+  .card-price { font-size: 0.78rem; }
+  .trait-badge { font-size: 0.6rem; padding: 1px 4px; }
+
+  .action-bar { margin-top: 4px; gap: 8px; }
+  .action-bar .btn-lg { padding: 6px 18px; font-size: 0.85rem; }
+  .sort-group .btn-ghost, #btn-view-deck { padding: 3px 8px; font-size: 0.75rem; }
+
+  /* 彈窗在手機橫向也保持好捲動 */
+  .modal-card {
+    padding: 14px 16px;
+    max-height: 92dvh;
+    gap: 10px;
+  }
+}
+
+/* ================= 手機直向強制轉橫向遮罩 ================= */
+.rotate-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9000; /* 刻意低於老闆鍵 9999，直向按報表依然能偽裝 */
+  background: linear-gradient(135deg, #fff7ed 0%, #f1f5f9 100%);
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  text-align: center;
+}
+
+.rotate-box {
+  background: #ffffff;
+  border: 1.5px solid var(--border-light);
+  border-radius: 20px;
+  padding: 28px 24px;
+  max-width: 320px;
+  box-shadow: var(--shadow-md);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.rotate-phone-icon {
+  font-size: 3rem;
+  animation: rotateHint 1.8s ease-in-out infinite;
+}
+
+.rotate-box h2 {
+  font-size: 1.15rem;
+  color: var(--primary-hover);
+}
+
+.rotate-box p {
+  font-size: 0.86rem;
+  color: var(--text-sub);
+}
+
+@keyframes rotateHint {
+  0%, 20% { transform: rotate(0deg); }
+  55%, 80% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+
+/* 僅在手機直向時觸發攔截（平板直向或電腦窄視窗可依需求調整 max-width） */
+@media screen and (max-width: 900px) and (orientation: portrait) {
+  .rotate-overlay {
+    display: flex;
+  }
+}
