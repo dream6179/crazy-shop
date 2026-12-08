@@ -55,9 +55,15 @@
           <button id="btn-home-tutorial" class="btn-secondary btn-lg menu-btn">
             📖 新手教學
           </button>
-                  <button id="btn-home-share" class="btn-ghost menu-btn" style="margin-top: 2px;">
+          <button id="btn-home-settings" class="btn-outline btn-lg menu-btn">
+            ⚙️ 系統設定
+          </button>
+        </div>
+
+        <button id="btn-home-share" class="btn-ghost menu-btn" style="margin-top: 2px;">
           📤 分享給朋友一起刷爆條碼
         </button>
+
           <button id="btn-home-settings" class="btn-outline btn-lg menu-btn">
             ⚙️ 系統設定
           </button>
@@ -98,8 +104,10 @@
         <button id="btn-sound" class="icon-btn" title="開關音效">🔊</button>
         <button id="btn-rules" class="icon-btn" title="新手教學與牌型表">❓</button>
         <button id="btn-game-settings" class="icon-btn" title="系統設定">⚙️</button>
+        <button id="btn-game-share" class="icon-btn" title="分享遊戲與目前進度">📤</button>
         <button id="btn-boss-key" class="boss-btn" title="快捷鍵 Esc 一鍵偽裝">📊 報表</button>
       </div>
+
     </header>
 
     <!-- 中央主工作區：上排圖示卡槽 ／ 中排三方塊收銀台 ／ 下排貨架手牌 -->
@@ -406,12 +414,14 @@
     <div class="modal-card">
       <h2>📉 門市業績未達標</h2>
       <p id="ui-gameover-summary">本次撐到了第 1 關。</p>
+      <button id="btn-gameover-share" class="btn-secondary btn-block">📤 炫耀本次戰績</button>
       <div style="display:flex;gap:10px;">
         <button id="btn-gameover-home" class="btn-outline" style="flex:1;">返回首頁</button>
         <button id="btn-restart" class="btn-primary" style="flex:2;">重新開張營業</button>
       </div>
     </div>
   </div>
+
 
   <!-- ================= 手機直向強制轉橫遮罩 ================= -->
   <div id="rotate-overlay" class="rotate-overlay">
