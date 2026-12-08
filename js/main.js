@@ -46,6 +46,43 @@ import {
 
 const SETTINGS_KEY = 'crazy_store_posx_settings_v1';
 
+const SHARE_URL = 'https://crazy-shop.x778888778.com/';
+
+async function shareGame(mode = 'home') {
+  let text = '我發現一款超毒的收銀結帳 Roguelike《瘋狂商店 // POS-X》，排海報陣型、連休兩關硬扛 Boss，來看看你能撐到第幾關！';
+
+  if (mode === 'gameover' && state) {
+    text = `我在《瘋狂商店 // POS-X》撐到了第 ${state.stage} 關（最終業績 $${state.score}）！海報倍率刷到停不下來，換你來挑戰：`;
+  } else if (mode === 'ingame' && state) {
+    text = `我正在《瘋狂商店 // POS-X》衝刺第 ${state.stage} 關（目前資金 $${state.money}，海報 ${state.posters?.length || 0} 張），快來一起刷爆條碼！`;
+  }
+
+  // 手機／支援原生分享的瀏覽器：直接叫出系統分享面板
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: '瘋狂商店 // POS-X',
+        text,
+        url: SHARE_URL
+      });
+      return;
+    } catch (err) {
+      // 使用者主動取消分享不報錯
+      if (err.name === 'AbortError') return;
+    }
+  }
+
+  // 電腦版／不支援原生分享：自動複製「文案 + 網址」到剪貼簿
+  const fullText = `${text}\n${SHARE_URL}`;
+  try {
+    await navigator.clipboard.writeText(fullText);
+    showToast('📋 已複製分享文案與連結，快貼給朋友吧！', 'good');
+  } catch {
+    prompt('請手動複製以下分享連結：', fullText);
+  }
+}
+
+
 let db = null;
 let state = null;
 let settings = {
