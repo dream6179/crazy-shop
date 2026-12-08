@@ -789,3 +789,9 @@ html, body {
     text-align: center;
   }
 }
+
+/* 確保點擊商店或開包內的海報圖示時，詳情與轉賣視窗顯示在最上層 */
+#modal-inspect {
+  z-index: 140;
+}
+
