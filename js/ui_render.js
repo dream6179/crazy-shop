@@ -582,6 +582,34 @@ export function renderScheduleModal(state, db, handlers) {
   });
 }
 
+// 在商店或開海報包彈窗內顯示目前海報牆（點擊即可開詳情與轉賣）
+export function renderMiniPosterBar(containerId, state, handlers) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+
+  if (!state.posters || state.posters.length === 0) {
+    el.innerHTML = `<div class="panel-hint" style="margin:auto;">目前尚未掛上海報</div>`;
+    return;
+  }
+
+  el.innerHTML = '';
+  state.posters.forEach((p, idx) => {
+    const isFree = p.traits?.some(t => t.effect === 'free_slot');
+    const isCopy = p.effectType === 'copy_left' || p.effectType === 'copy_right';
+    const tile = document.createElement('div');
+    tile.className = `slot-tile ${isFree ? 'is-free-slot' : ''} ${isCopy ? 'is-copy' : ''}`;
+    tile.title = `${p.name}（點擊查看詳情或轉賣）`;
+    tile.innerHTML = `
+      ${isFree ? `<span class="slot-corner-badge badge-free">免</span>` : ''}
+      <div class="slot-icon">${p.icon}</div>
+      <div class="slot-mini-name">${p.name}</div>
+    `;
+    tile.onclick = () => handlers.onInspectPoster(idx);
+    el.appendChild(tile);
+  });
+}
+
+
 // ================= 打烊批發商店 =================
 export function renderShopModal(state, db, handlers) {
   const cfg = db.config;
