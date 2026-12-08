@@ -1,8 +1,8 @@
 import { loadGameData } from './loader.js';
 import { audio } from './audio.js';
-import {
+ {
   createInitialState,
-  normalizeState,
+  ,
   startStageDeck,
   drawToHand,
   getStageLimits,
@@ -17,32 +17,18 @@ import {
 } from './state.js';
 import {
   calculateCheckout,
-  runStageStartPosterHooks,
-  runStageClearPosterHooks,
-  onCardAddedToDeck,
-  onPromoUsed
-} from './engine_poster.js';
-import {
-  calcRoundClearSalary,
-  prepareNextPeriodNews,
-  getPackPrice,
-  getSinglePrice,
-  getRemoveCardCost,
-  initShopForEvening,
-  generateShopSingles,
-  generatePackChoices,
-  applyHolidayPerk
-} from './engine_market.js';
-import {
+  runStageStartPosterHooks,import {
   renderAll,
   renderInfoModal,
   renderInspectModal,
+  renderMiniPosterBar,
   renderScheduleModal,
   renderShopModal,
   renderPackModal,
   renderDeckModal,
   showToast
 } from './ui_render.js';
+
 
 const SETTINGS_KEY = 'crazy_store_posx_settings_v1';
 
