@@ -754,3 +754,38 @@ html, body {
 @media screen and (max-width: 900px) and (orientation: portrait) {
   .rotate-overlay { display: flex; }
 }
+/* ================= 手機橫向首頁雙欄適配（免捲動） ================= */
+@media (max-height: 520px) and (orientation: landscape) {
+  .home-screen {
+    padding: 10px 16px;
+  }
+
+  .home-card {
+    max-width: 680px;
+    padding: 18px 24px;
+    display: grid;
+    grid-template-columns: 1fr 1.2fr;
+    align-items: center;
+    gap: 12px 24px;
+    text-align: left;
+  }
+
+  .home-hero {
+    align-items: flex-start;
+  }
+
+  .home-logo {
+    width: 54px;
+    height: 54px;
+    font-size: 1.8rem;
+  }
+
+  .home-title { font-size: 1.5rem; }
+  .home-subtitle { font-size: 0.8rem; }
+
+  .home-footer {
+    grid-column: 1 / -1;
+    padding-top: 8px;
+    text-align: center;
+  }
+}
