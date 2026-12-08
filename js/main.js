@@ -1,8 +1,8 @@
 import { loadGameData } from './loader.js';
 import { audio } from './audio.js';
- {
+import {
   createInitialState,
-  ,
+  normalizeState,
   startStageDeck,
   drawToHand,
   getStageLimits,
@@ -17,7 +17,23 @@ import { audio } from './audio.js';
 } from './state.js';
 import {
   calculateCheckout,
-  runStageStartPosterHooks,import {
+  runStageStartPosterHooks,
+  runStageClearPosterHooks,
+  onCardAddedToDeck,
+  onPromoUsed
+} from './engine_poster.js';
+import {
+  calcRoundClearSalary,
+  prepareNextPeriodNews,
+  getPackPrice,
+  getSinglePrice,
+  getRemoveCardCost,
+  initShopForEvening,
+  generateShopSingles,
+  generatePackChoices,
+  applyHolidayPerk
+} from './engine_market.js';
+import {
   renderAll,
   renderInfoModal,
   renderInspectModal,
@@ -29,45 +45,8 @@ import {
   showToast
 } from './ui_render.js';
 
-
 const SETTINGS_KEY = 'crazy_store_posx_settings_v1';
-
 const SHARE_URL = 'https://crazy-shop.x778888778.com/';
-
-async function shareGame(mode = 'home') {
-  let text = '我發現一款超毒的收銀結帳 Roguelike《瘋狂商店 // POS-X》，排海報陣型、連休兩關硬扛 Boss，來看看你能撐到第幾關！';
-
-  if (mode === 'gameover' && state) {
-    text = `我在《瘋狂商店 // POS-X》撐到了第 ${state.stage} 關（最終業績 $${state.score}）！海報倍率刷到停不下來，換你來挑戰：`;
-  } else if (mode === 'ingame' && state) {
-    text = `我正在《瘋狂商店 // POS-X》衝刺第 ${state.stage} 關（目前資金 $${state.money}，海報 ${state.posters?.length || 0} 張），快來一起刷爆條碼！`;
-  }
-
-  // 手機／支援原生分享的瀏覽器：直接叫出系統分享面板
-  if (navigator.share) {
-    try {
-      await navigator.share({
-        title: '瘋狂商店 // POS-X',
-        text,
-        url: SHARE_URL
-      });
-      return;
-    } catch (err) {
-      // 使用者主動取消分享不報錯
-      if (err.name === 'AbortError') return;
-    }
-  }
-
-  // 電腦版／不支援原生分享：自動複製「文案 + 網址」到剪貼簿
-  const fullText = `${text}\n${SHARE_URL}`;
-  try {
-    await navigator.clipboard.writeText(fullText);
-    showToast('📋 已複製分享文案與連結，快貼給朋友吧！', 'good');
-  } catch {
-    prompt('請手動複製以下分享連結：', fullText);
-  }
-}
-
 
 let db = null;
 let state = null;
@@ -83,8 +62,12 @@ const uiState = {
   bossMode: false
 };
 
-const showModal = id => document.getElementById(id).classList.remove('hidden');
-const hideModal = id => document.getElementById(id).classList.add('hidden');
+const showModal = id => document.getElementById(id)?.classList.remove('hidden');
+const hideModal = id => document.getElementById(id)?.classList.add('hidden');
+const bindClick = (id, fn) => {
+  const el = document.getElementById(id);
+  if (el) el.onclick = fn;
+};
 const hideAllGameModals = () => {
   [
     'modal-info',
@@ -97,6 +80,38 @@ const hideAllGameModals = () => {
     'modal-gameover'
   ].forEach(hideModal);
 };
+
+// ================= 內置分享功能 =================
+async function shareGame(mode = 'home') {
+  let text = '我發現一款超毒的收銀結帳 Roguelike《瘋狂商店 // POS-X》，排海報陣型、連休兩關硬扛 Boss，來看看你能撐到第幾關！';
+
+  if (mode === 'gameover' && state) {
+    text = `我在《瘋狂商店 // POS-X》撐到了第 ${state.stage} 關（最終業績 $${state.score}）！海報倍率刷到停不下來，換你來挑戰：`;
+  } else if (mode === 'ingame' && state) {
+    text = `我正在《瘋狂商店 // POS-X》衝刺第 ${state.stage} 關（目前資金 $${state.money}，海報 ${state.posters?.length || 0} 張），快來一起刷爆條碼！`;
+  }
+
+  if (navigator.share) {
+    try {
+      await navigator.share({
+        title: '瘋狂商店 // POS-X',
+        text,
+        url: SHARE_URL
+      });
+      return;
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+    }
+  }
+
+  const fullText = `${text}\n${SHARE_URL}`;
+  try {
+    await navigator.clipboard.writeText(fullText);
+    showToast('📋 已複製分享文案與連結，快貼給朋友吧！', 'good');
+  } catch {
+    prompt('請手動複製以下分享連結：', fullText);
+  }
+}
 
 // ================= 系統設定讀寫 =================
 function loadSettings() {
@@ -119,9 +134,12 @@ function saveSettings() {
 
 function applySettingsToUI() {
   audio.setMuted(!settings.soundEnabled);
-  document.getElementById('btn-sound').textContent = settings.soundEnabled ? '🔊' : '🔇';
-  document.getElementById('opt-sound').checked = settings.soundEnabled;
-  document.getElementById('opt-boss-esc').checked = settings.bossEscEnabled;
+  const btnSound = document.getElementById('btn-sound');
+  if (btnSound) btnSound.textContent = settings.soundEnabled ? '🔊' : '🔇';
+  const optSound = document.getElementById('opt-sound');
+  if (optSound) optSound.checked = settings.soundEnabled;
+  const optBoss = document.getElementById('opt-boss-esc');
+  if (optBoss) optBoss.checked = settings.bossEscEnabled;
 }
 
 // ================= 首頁與遊戲畫面切換 =================
@@ -137,20 +155,20 @@ function refreshHomeMenu() {
 
   if (hasActiveSave()) {
     const saved = loadState();
-    btnContinue.classList.remove('hidden');
-    preview.textContent = `第 ${saved.stage} 關・資金 $${saved.money}・海報 ${saved.posters?.length || 0} 張`;
-    btnNew.className = 'btn-outline btn-lg menu-btn';
+    btnContinue?.classList.remove('hidden');
+    if (preview) preview.textContent = `第 ${saved.stage} 關・資金 $${saved.money}・海報 ${saved.posters?.length || 0} 張`;
+    if (btnNew) btnNew.className = 'btn-outline btn-lg menu-btn';
   } else {
-    btnContinue.classList.add('hidden');
-    btnNew.className = 'btn-primary btn-lg menu-btn';
+    btnContinue?.classList.add('hidden');
+    if (btnNew) btnNew.className = 'btn-primary btn-lg menu-btn';
   }
 }
 
 function showHomeScreen() {
   uiState.view = 'home';
   hideAllGameModals();
-  document.getElementById('app').classList.add('hidden');
-  document.getElementById('home-screen').classList.remove('hidden');
+  document.getElementById('app')?.classList.add('hidden');
+  document.getElementById('home-screen')?.classList.remove('hidden');
   refreshHomeMenu();
 }
 
@@ -167,8 +185,8 @@ function enterGameScreen(loadedState) {
   uiState.view = 'game';
   uiState.activePromoUid = null;
 
-  document.getElementById('home-screen').classList.add('hidden');
-  document.getElementById('app').classList.remove('hidden');
+  document.getElementById('home-screen')?.classList.add('hidden');
+  document.getElementById('app')?.classList.remove('hidden');
   hideAllGameModals();
 
   if (state.phase === 'clear') {
@@ -237,7 +255,6 @@ const handlers = {
     showToast(msg, 'good');
   },
 
-  // 拖曳海報換位（支援跨格插入）
   onMovePosterTo(fromIdx, toIdx) {
     if (fromIdx === toIdx) return;
     if (fromIdx < 0 || toIdx < 0 || fromIdx >= state.posters.length || toIdx >= state.posters.length) return;
@@ -247,7 +264,6 @@ const handlers = {
     syncUI();
   },
 
-  // 點擊海報圖示：彈出詳情與轉賣按鈕
   onInspectPoster(idx) {
     const poster = state.posters[idx];
     if (!poster) return;
@@ -256,7 +272,6 @@ const handlers = {
     showModal('modal-inspect');
   },
 
-  // 點擊促銷卡圖示：彈出詳情與使用按鈕
   onInspectPromo(promoUid) {
     const promo = state.promos.find(p => p.uid === promoUid);
     if (!promo) return;
@@ -284,6 +299,7 @@ const handlers = {
     syncUI();
     if (state.phase === 'shop') {
       renderShopModal(state, db, handlers);
+      renderMiniPosterBar('pack-my-posters', state, handlers);
     }
   },
 
@@ -332,7 +348,7 @@ const handlers = {
       const isFree = item.data.traits?.some(t => t.effect === 'free_slot');
       if (!isFree && getOccupiedPosterSlots(state) >= db.config.maxPosterSlots) {
         audio.playError();
-        showToast('海報牆已滿！請先轉賣一張舊海報，或抽免佔格海報。', 'bad');
+        showToast('海報牆已滿！請先點擊上方海報圖示轉賣騰出格位。', 'bad');
         return;
       }
       state.posters.push(item.data);
@@ -382,7 +398,7 @@ const handlers = {
         const isFree = picked.item.traits?.some(t => t.effect === 'free_slot');
         if (!isFree && getOccupiedPosterSlots(state) >= cfg.maxPosterSlots) {
           audio.playError();
-          showToast('海報牆已滿（此海報無免佔格詞條），請改選其他海報或放棄領取。', 'bad');
+          showToast('海報牆已滿！請先點擊上方舊海報轉賣騰出空間。', 'bad');
           return;
         }
         state.posters.push(picked.item);
@@ -399,6 +415,17 @@ const handlers = {
       syncUI();
       renderShopModal(state, db, handlers);
     });
+
+    const packPosterWrap = document.getElementById('pack-my-posters-wrap');
+    if (packPosterWrap) {
+      if (meta.kind === 'poster') {
+        packPosterWrap.classList.remove('hidden');
+        renderMiniPosterBar('pack-my-posters', state, handlers);
+      } else {
+        packPosterWrap.classList.add('hidden');
+      }
+    }
+
     showModal('modal-pack');
   }
 };
@@ -413,11 +440,13 @@ function handleCheckout() {
   audio.playCashRegister();
   const chipsEl = document.getElementById('ui-calc-chips');
   const multEl = document.getElementById('ui-calc-mult');
-  chipsEl.classList.remove('score-pop');
-  multEl.classList.remove('score-pop');
-  void chipsEl.offsetWidth;
-  chipsEl.classList.add('score-pop');
-  multEl.classList.add('score-pop');
+  if (chipsEl && multEl) {
+    chipsEl.classList.remove('score-pop');
+    multEl.classList.remove('score-pop');
+    void chipsEl.offsetWidth;
+    chipsEl.classList.add('score-pop');
+    multEl.classList.add('score-pop');
+  }
 
   state.score += result.total;
   state.handsPlayed = (state.handsPlayed || 0) + 1;
@@ -479,8 +508,10 @@ function handleCheckout() {
     }
 
     state.phase = 'gameover';
-    document.getElementById('ui-gameover-summary').textContent =
-      `本次營運止步於第 ${state.stage} 關（業績 $${state.score} / 目標 $${state.targetScore}）。`;
+    const summaryEl = document.getElementById('ui-gameover-summary');
+    if (summaryEl) {
+      summaryEl.textContent = `本次營運止步於第 ${state.stage} 關（業績 $${state.score} / 目標 $${state.targetScore}）。`;
+    }
     audio.playError();
     syncUI();
     showModal('modal-gameover');
@@ -583,19 +614,23 @@ function handleStageClear(viaBailout = false) {
       ? `<div style="color:#ea580c;font-size:0.84rem;font-weight:800;">🎁 進打烊商店將一次兌現 ${state.pendingShopPerks.length} 項囤積的公休福利！</div>`
       : '';
 
-  document.getElementById('ui-salary-breakdown').innerHTML = `
-    ${bossClearRow}
-    ${bailoutRow}
-    ${pendingHint}
-    <div style="display:flex;justify-content:space-between;"><span>本班次底薪</span><strong>+$${salary.base}</strong></div>
-    <div style="display:flex;justify-content:space-between;"><span>剩餘結帳次數獎金 (${state.handsLeft} 次)</span><strong>+$${salary.handBonus}</strong></div>
-    <div style="display:flex;justify-content:space-between;color:#10b981;"><span>營運準備金利息</span><strong>+$${salary.interest}</strong></div>
-    ${zeroRow}
-    ${bountyRow}
-    <hr style="border:none;border-top:1px solid #e2e8f0;margin:4px 0;">
-    <div style="display:flex;justify-content:space-between;font-size:1.1rem;"><span>總計入帳</span><strong style="color:#ea580c;">+$${salary.total}</strong></div>
-  `;
-  document.getElementById('ui-next-news-preview').textContent = forecast.previewText;
+  const breakdownEl = document.getElementById('ui-salary-breakdown');
+  if (breakdownEl) {
+    breakdownEl.innerHTML = `
+      ${bossClearRow}
+      ${bailoutRow}
+      ${pendingHint}
+      <div style="display:flex;justify-content:space-between;"><span>本班次底薪</span><strong>+$${salary.base}</strong></div>
+      <div style="display:flex;justify-content:space-between;"><span>剩餘結帳次數獎金 (${state.handsLeft} 次)</span><strong>+$${salary.handBonus}</strong></div>
+      <div style="display:flex;justify-content:space-between;color:#10b981;"><span>營運準備金利息</span><strong>+$${salary.interest}</strong></div>
+      ${zeroRow}
+      ${bountyRow}
+      <hr style="border:none;border-top:1px solid #e2e8f0;margin:4px 0;">
+      <div style="display:flex;justify-content:space-between;font-size:1.1rem;"><span>總計入帳</span><strong style="color:#ea580c;">+$${salary.total}</strong></div>
+    `;
+  }
+  const previewEl = document.getElementById('ui-next-news-preview');
+  if (previewEl) previewEl.textContent = forecast.previewText;
 
   syncUI();
   showModal('modal-round-clear');
@@ -605,10 +640,12 @@ function handleStageClear(viaBailout = false) {
 function toggleBossMode(force) {
   uiState.bossMode = typeof force === 'boolean' ? force : !uiState.bossMode;
   const overlay = document.getElementById('boss-mode-overlay');
+  if (!overlay) return;
   if (uiState.bossMode) {
     overlay.classList.remove('hidden');
     audio.setMuted(true);
-    document.getElementById('btn-sound').textContent = '🔇';
+    const btnSound = document.getElementById('btn-sound');
+    if (btnSound) btnSound.textContent = '🔇';
   } else {
     overlay.classList.add('hidden');
     applySettingsToUI();
@@ -617,29 +654,14 @@ function toggleBossMode(force) {
 
 // ================= 事件綁定 =================
 function bindEvents() {
-  document.getElementById('btn-home-continue').onclick = () => {
+  bindClick('btn-home-continue', () => {
     const saved = loadState();
     if (!saved) return;
     audio.playClick();
     enterGameScreen(saved);
-  };
-    document.getElementById('btn-home-share').onclick = () => {
-    audio.playClick();
-    shareGame('home');
-  };
+  });
 
-  document.getElementById('btn-game-share').onclick = () => {
-    audio.playClick();
-    shareGame('ingame');
-  };
-
-  document.getElementById('btn-gameover-share').onclick = () => {
-    audio.playClick();
-    shareGame('gameover');
-  };
-
-
-  document.getElementById('btn-home-new').onclick = () => {
+  bindClick('btn-home-new', () => {
     if (hasActiveSave()) {
       const ok = confirm('偵測到進行中的門市進度，開始新遊戲將會覆蓋舊存檔，確定要重新開張嗎？');
       if (!ok) return;
@@ -647,128 +669,149 @@ function bindEvents() {
     audio.playCashRegister();
     clearSave();
     enterGameScreen(createInitialState(db));
-  };
+  });
 
-  document.getElementById('btn-home-tutorial').onclick = () => {
+  bindClick('btn-home-tutorial', () => {
     audio.playClick();
     showModal('modal-tutorial');
-  };
+  });
 
-  document.getElementById('btn-home-settings').onclick = () => {
+  bindClick('btn-home-settings', () => {
     audio.playClick();
     showModal('modal-settings');
-  };
+  });
 
-  document.getElementById('btn-close-tutorial').onclick = () => {
+  bindClick('btn-home-share', () => {
+    audio.playClick();
+    shareGame('home');
+  });
+
+  bindClick('btn-game-share', () => {
+    audio.playClick();
+    shareGame('ingame');
+  });
+
+  bindClick('btn-gameover-share', () => {
+    audio.playClick();
+    shareGame('gameover');
+  });
+
+  bindClick('btn-close-tutorial', () => {
     audio.playClick();
     hideModal('modal-tutorial');
-  };
+  });
 
-  document.getElementById('btn-close-settings').onclick = () => {
+  bindClick('btn-close-settings', () => {
     audio.playClick();
     hideModal('modal-settings');
-  };
+  });
 
-  // --- 新增：情報與詳情彈窗 ---
-  document.getElementById('btn-open-news').onclick = () => {
+  bindClick('btn-open-news', () => {
     if (!state) return;
     audio.playClick();
     renderInfoModal('news', state, db);
     showModal('modal-info');
-  };
+  });
 
-  document.getElementById('btn-open-boss').onclick = () => {
+  bindClick('btn-open-boss', () => {
     if (!state) return;
     audio.playClick();
     renderInfoModal('boss', state, db);
     showModal('modal-info');
-  };
+  });
 
-  document.getElementById('btn-close-info').onclick = () => {
+  bindClick('btn-close-info', () => {
     audio.playClick();
     hideModal('modal-info');
-  };
+  });
 
-  document.getElementById('btn-close-inspect').onclick = () => {
+  bindClick('btn-close-inspect', () => {
     audio.playClick();
     hideModal('modal-inspect');
-  };
+  });
 
-  document.getElementById('opt-sound').onchange = e => {
-    settings.soundEnabled = e.target.checked;
-    saveSettings();
-    applySettingsToUI();
-    if (settings.soundEnabled) audio.playClick();
-  };
+  const optSound = document.getElementById('opt-sound');
+  if (optSound) {
+    optSound.onchange = e => {
+      settings.soundEnabled = e.target.checked;
+      saveSettings();
+      applySettingsToUI();
+      if (settings.soundEnabled) audio.playClick();
+    };
+  }
 
-  document.getElementById('opt-boss-esc').onchange = e => {
-    settings.bossEscEnabled = e.target.checked;
-    saveSettings();
-  };
+  const optBoss = document.getElementById('opt-boss-esc');
+  if (optBoss) {
+    optBoss.onchange = e => {
+      settings.bossEscEnabled = e.target.checked;
+      saveSettings();
+    };
+  }
 
-  document.getElementById('btn-settings-clear-save').onclick = () => {
+  bindClick('btn-settings-clear-save', () => {
     if (!confirm('確定要清除所有本機遊戲進度嗎？此操作無法復原。')) return;
     clearSave();
     state = null;
     audio.playClick();
     hideModal('modal-settings');
     showHomeScreen();
-  };
+  });
 
-  document.getElementById('btn-schedule-deck').onclick = () => {
+  bindClick('btn-schedule-deck', () => {
     renderDeckModal(state, db, false);
     showModal('modal-deck');
-  };
-  document.getElementById('btn-schedule-home').onclick = () => {
+  });
+
+  bindClick('btn-schedule-home', () => {
     audio.playClick();
     showHomeScreen();
-  };
+  });
 
-  document.getElementById('btn-back-home').onclick = () => {
+  bindClick('btn-back-home', () => {
     audio.playClick();
     showHomeScreen();
-  };
+  });
 
-  document.getElementById('btn-rules').onclick = () => {
+  bindClick('btn-rules', () => {
     audio.playClick();
     showModal('modal-tutorial');
-  };
+  });
 
-  document.getElementById('btn-game-settings').onclick = () => {
+  bindClick('btn-game-settings', () => {
     audio.playClick();
     showModal('modal-settings');
-  };
+  });
 
-  document.getElementById('btn-sound').onclick = () => {
+  bindClick('btn-sound', () => {
     settings.soundEnabled = !settings.soundEnabled;
     saveSettings();
     applySettingsToUI();
     if (settings.soundEnabled) audio.playClick();
-  };
+  });
 
-  document.getElementById('btn-checkout').onclick = handleCheckout;
-  document.getElementById('btn-restock').onclick = handleRestock;
+  bindClick('btn-checkout', handleCheckout);
+  bindClick('btn-restock', handleRestock);
 
-  document.getElementById('btn-sort-cat').onclick = () => {
+  bindClick('btn-sort-cat', () => {
     const order = { food: 1, drink: 2, goods: 3, wildcard: 4 };
     state.hand.sort((a, b) => (order[a.category] || 9) - (order[b.category] || 9));
     audio.playClick();
     syncUI();
-  };
+  });
 
-  document.getElementById('btn-sort-price').onclick = () => {
+  bindClick('btn-sort-price', () => {
     state.hand.sort((a, b) => (b.basePrice + b.bonusPrice) - (a.basePrice + a.bonusPrice));
     audio.playClick();
     syncUI();
-  };
+  });
 
-  document.getElementById('btn-view-deck').onclick = () => {
+  bindClick('btn-view-deck', () => {
     renderDeckModal(state, db, false);
     showModal('modal-deck');
-  };
-  document.getElementById('btn-close-deck').onclick = () => hideModal('modal-deck');
+  });
+  bindClick('btn-close-deck', () => hideModal('modal-deck'));
 
-  document.getElementById('btn-enter-shop').onclick = () => {
+  bindClick('btn-enter-shop', () => {
     hideModal('modal-round-clear');
     state.phase = 'shop';
     initShopForEvening(state, db);
@@ -779,9 +822,9 @@ function bindEvents() {
     if ((state.shop.appliedPerksLog?.length || 0) > 0) {
       showToast(`🎉 已兌現 ${state.shop.appliedPerksLog.length} 項公休商店福利！`, 'good');
     }
-  };
+  });
 
-  document.getElementById('btn-shop-reroll').onclick = () => {
+  bindClick('btn-shop-reroll', () => {
     const freeLeft = state.shop.freeRerollsLeft || 0;
     const cost = freeLeft > 0 ? 0 : state.shop.rerollCost;
     if (!canAfford(state, cost)) return;
@@ -797,9 +840,9 @@ function bindEvents() {
     audio.playClick();
     syncUI();
     renderShopModal(state, db, handlers);
-  };
+  });
 
-  document.getElementById('btn-remove-card').onclick = () => {
+  bindClick('btn-remove-card', () => {
     const cost = getRemoveCardCost(state, db.config);
     const removeLeft = state.shop.removeLeft ?? 0;
     if (removeLeft <= 0 || !canAfford(state, cost) || state.masterDeck.length <= 5) return;
@@ -821,11 +864,11 @@ function bindEvents() {
       }
     });
     showModal('modal-deck');
-  };
+  });
 
-  document.getElementById('btn-pack-skip').onclick = () => hideModal('modal-pack');
+  bindClick('btn-pack-skip', () => hideModal('modal-pack'));
 
-  document.getElementById('btn-next-stage').onclick = () => {
+  bindClick('btn-next-stage', () => {
     hideModal('modal-shop');
     state.stage += 1;
     if (state.nextNews) {
@@ -834,22 +877,22 @@ function bindEvents() {
     }
     audio.playClick();
     openScheduleModal();
-  };
+  });
 
-  document.getElementById('btn-restart').onclick = () => {
+  bindClick('btn-restart', () => {
     hideModal('modal-gameover');
     clearSave();
     enterGameScreen(createInitialState(db));
-  };
+  });
 
-  document.getElementById('btn-gameover-home').onclick = () => {
+  bindClick('btn-gameover-home', () => {
     clearSave();
     state = null;
     showHomeScreen();
-  };
+  });
 
-  document.getElementById('btn-boss-key').onclick = () => toggleBossMode(true);
-  document.getElementById('btn-exit-boss').onclick = () => toggleBossMode(false);
+  bindClick('btn-boss-key', () => toggleBossMode(true));
+  bindClick('btn-exit-boss', () => toggleBossMode(false));
   window.addEventListener('keydown', e => {
     if (e.key === 'Escape' && (settings.bossEscEnabled || uiState.bossMode)) {
       toggleBossMode();
@@ -867,8 +910,8 @@ async function bootstrap() {
     console.error(err);
     document.body.innerHTML = `
       <div style="padding:32px;font-family:sans-serif;max-width:600px;margin:auto;">
-        <h2>⚠️ 無法載入遊戲設定檔</h2>
-        <p style="margin-top:8px;color:#475569;">請透過本機開發伺服器（如 VS Code Live Server / <code>npx serve</code>）或部署到 Cloudflare Pages 開啟，勿直接雙擊 HTML 檔案。</p>
+        <h2>⚠️ 遊戲初始化失敗</h2>
+        <p style="margin-top:8px;color:#475569;">請確認所有設定檔已正確上傳，並透過本機伺服器或 Cloudflare Pages 開啟。</p>
         <pre style="margin-top:12px;background:#f1f5f9;padding:12px;border-radius:8px;">${err.message}</pre>
       </div>
     `;
