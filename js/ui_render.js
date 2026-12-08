@@ -614,6 +614,15 @@ export function renderMiniPosterBar(containerId, state, handlers) {
 export function renderShopModal(state, db, handlers) {
   const cfg = db.config;
   ensurePeriodPacks(state, db);
+    const occupied = getOccupiedPosterSlots(state);
+  const freeCount = state.posters.length - occupied;
+  const shopPosterCountEl = document.getElementById('ui-shop-poster-count');
+  if (shopPosterCountEl) {
+    shopPosterCountEl.textContent =
+      freeCount > 0 ? `${occupied}/${cfg.maxPosterSlots} (+${freeCount}免佔)` : `${occupied}/${cfg.maxPosterSlots}`;
+  }
+  renderMiniPosterBar('shop-my-posters', state, handlers);
+
 
   const minMoney = getMinMoney(state);
   const discountPct = Math.round(getShopDiscountRate(state) * 100);
