@@ -637,6 +637,21 @@ function bindEvents() {
     audio.playClick();
     enterGameScreen(saved);
   };
+    document.getElementById('btn-home-share').onclick = () => {
+    audio.playClick();
+    shareGame('home');
+  };
+
+  document.getElementById('btn-game-share').onclick = () => {
+    audio.playClick();
+    shareGame('ingame');
+  };
+
+  document.getElementById('btn-gameover-share').onclick = () => {
+    audio.playClick();
+    shareGame('gameover');
+  };
+
 
   document.getElementById('btn-home-new').onclick = () => {
     if (hasActiveSave()) {
